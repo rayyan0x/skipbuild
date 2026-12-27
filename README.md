@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/ins
 Confirm it worked:
 
 ```bash
-skipbuild --version      # -> skipbuild 0.6.2
+skipbuild --version      # -> skipbuild 0.6.3
 ```
 
 **Step 2 — Turn it on for your project (once)**

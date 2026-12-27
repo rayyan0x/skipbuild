@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.3] - 2026-12-27
 
 ### Changed
 - **1-minute README.** Rewrote README as a scannable eight-section outline (one-line promise, problem, why, before/after benchmark, 3-step try-it, audience, how to help test, collapsible technical details). Calls out the Windows prerequisite (`Developer PowerShell for VS` / `x64 Native Tools Command Prompt` for `cl.exe` and `ninja.exe`) and explains that a second no-op Ninja build prints `no work to do` — use `--clean-first` to see `HIT`.

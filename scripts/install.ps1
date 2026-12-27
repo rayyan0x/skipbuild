@@ -22,10 +22,10 @@
     Downloads the latest skipbuild release and installs it to %LOCALAPPDATA%\skipbuild\bin.
 
 .EXAMPLE
-    irm https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/install.ps1 -OutFile install.ps1; .\install.ps1
+    irm https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/install.ps1 | iex
 
 .EXAMPLE
-    .\install.ps1 -Version 0.6.2
+    . .\install.ps1 -Version 0.6.2   # dot-source to update PATH in the current window
 
 .PARAMETER Version
     Version tag to install (default: latest)
@@ -44,6 +44,43 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Windows PowerShell 5.1 can default to TLS 1.0, which GitHub rejects.
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
+}
+
+function Invoke-Download([string]$Uri, [string]$OutFile) {
+    # Windows PowerShell 5.1 renders a progress bar for every chunk of an
+    # Invoke-WebRequest download, which makes the download dramatically slower.
+    # Assigning here keeps the preference scoped to this function.
+    $ProgressPreference = 'SilentlyContinue'
+    $attempts = 3
+    for ($i = 1; $i -le $attempts; $i++) {
+        try {
+            Invoke-WebRequest -Uri $Uri -OutFile $OutFile -UseBasicParsing -ErrorAction Stop
+            return
+        } catch {
+            if ($i -eq $attempts) { throw }
+            Write-Host "Download failed (attempt $i/$attempts), retrying..." -ForegroundColor Yellow
+            Start-Sleep -Seconds (2 * $i)
+        }
+    }
+}
+
+function Invoke-Json([string]$Uri) {
+    $attempts = 3
+    for ($i = 1; $i -le $attempts; $i++) {
+        try {
+            return Invoke-RestMethod -Uri $Uri -ErrorAction Stop
+        } catch {
+            if ($i -eq $attempts) { throw }
+            Start-Sleep -Seconds (2 * $i)
+        }
+    }
+}
+
 $Repo = "rayyan0x/skipbuild"
 
 # Detect the real OS architecture. A 32-bit PowerShell on 64-bit Windows reports
@@ -59,7 +96,7 @@ $Asset = "skipbuild-windows-$Arch.exe"
 # Resolve version
 if ($Version -eq "latest") {
     try {
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -ErrorAction Stop
+        $release = Invoke-Json "https://api.github.com/repos/$Repo/releases/latest"
         $Version = $release.tag_name -replace '^v', ''
     } catch {
         throw "Failed to determine latest version: $_"
@@ -92,11 +129,11 @@ $TempFile = [IO.Path]::GetTempFileName()
 $SumFile = "$TempFile.sums"
 try {
     Write-Host "Downloading from $Url"
-    Invoke-WebRequest -Uri $Url -OutFile $TempFile -UseBasicParsing -ErrorAction Stop
+    Invoke-Download $Url $TempFile
 
     # Verification is mandatory: a missing sums file or an unlisted asset must
     # not silently install an unverified binary.
-    Invoke-WebRequest -Uri $SumsUrl -OutFile $SumFile -UseBasicParsing -ErrorAction Stop
+    Invoke-Download $SumsUrl $SumFile
     $expected = Get-Content $SumFile | ForEach-Object {
         $parts = $_ -split '\s+', 2
         if ($parts.Count -eq 2 -and $parts[1].TrimStart('*') -eq $Asset) { $parts[0] }
@@ -123,14 +160,24 @@ try {
     # Persist for future terminals
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
     if (-not (Test-PathContains $userPath $InstallDir)) {
-        [Environment]::SetEnvironmentVariable("Path", ($userPath + ";" + $InstallDir), "User")
+        $newPath = if ([string]::IsNullOrEmpty($userPath)) { $InstallDir } else { $userPath + ";" + $InstallDir }
+        [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
         Write-Host "Added $InstallDir to your user PATH (applies to new terminals)."
     }
 
     Write-Host ""
     Write-Host "skipbuild is ready." -ForegroundColor Green
     Write-Host "  Verify:  skipbuild --version"
-    Write-Host "  CMake:   paste the 4-line snippet from the README 'Integration' section once."
+    Write-Host "  Next:    cd <your-project>; skipbuild --init"
+    Write-Host "  Build:   cmake -S . -B build -G Ninja; cmake --build build"
+
+    $hasCl = Get-Command cl.exe -ErrorAction SilentlyContinue
+    $hasNinja = Get-Command ninja.exe -ErrorAction SilentlyContinue
+    if (-not $hasCl -or -not $hasNinja) {
+        Write-Host ""
+        Write-Host "  Tip: for CMake builds on Windows, use the 'x64 Native Tools Command Prompt for VS'" -ForegroundColor Yellow
+        Write-Host "  or 'Developer PowerShell for VS'. They provide cl.exe and ninja.exe on PATH." -ForegroundColor Yellow
+    }
 
 } finally {
     if (Test-Path $TempFile) { Remove-Item -Force $TempFile }

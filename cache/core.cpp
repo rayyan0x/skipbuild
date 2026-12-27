@@ -3733,7 +3733,8 @@ namespace {
 } // namespace
 
 void init_log_level() {
-    const char* env = std::getenv("REMAKE_LOG");
+    const char* env = std::getenv("SKIPBUILD_LOG");
+    if (!env) env = std::getenv("REMAKE_LOG");
     if (!env) {
         env = std::getenv("SKIPBUILD_DEBUG");
         if (env && (std::string(env) == "1" || std::string(env) == "true" || std::string(env) == "yes" || std::string(env) == "on")) {

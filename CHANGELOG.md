@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **1-minute README.** Rewrote README as a scannable eight-section outline (one-line promise, problem, why, before/after benchmark, 3-step try-it, audience, how to help test, collapsible technical details). Calls out the Windows prerequisite (`Developer PowerShell for VS` / `x64 Native Tools Command Prompt` for `cl.exe` and `ninja.exe`) and explains that a second no-op Ninja build prints `no work to do` — use `--clean-first` to see `HIT`.
+- **`--init` prints actionable next steps.** Output now shows the exact configure/build/verify commands and warns when `ninja`, `cl`, or a C++ compiler is missing from `PATH`. The generated CMake snippet reports when skipbuild is not found on `PATH` instead of silently disabling caching.
+- **Installers survive flaky networks and persist PATH.** The Windows installer suppresses the slow PowerShell 5.1 progress bar, enables TLS 1.2, retries transient download failures, and handles an empty user PATH. The Unix installer retries downloads and appends `~/.local/bin` to the shell profile (`~/.zshrc`, `~/.bashrc`, or `~/.bash_profile`) so new terminals find `skipbuild`; `SKIPBUILD_NO_MODIFY_PATH=1` opts out.
+- **`SKIPBUILD_LOG`** is now the preferred log-level environment variable; `REMAKE_LOG` remains a legacy fallback.
+
 ## [0.6.2] - 2026-10-25
 
 ### Fixed

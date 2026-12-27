@@ -32,6 +32,8 @@ inline std::string integration_snippet(const std::string& eol) {
     s += "if(SKIPBUILD_EXE)" + eol;
     s += "  set(CMAKE_C_COMPILER_LAUNCHER   \"${SKIPBUILD_EXE}\")" + eol;
     s += "  set(CMAKE_CXX_COMPILER_LAUNCHER \"${SKIPBUILD_EXE}\")" + eol;
+    s += "else()" + eol;
+    s += "  message(STATUS \"skipbuild not found on PATH - builds will not be cached\")" + eol;
     s += "endif()" + eol;
     s += "# -------------------------------------------------" + eol;
     return s;

@@ -75,7 +75,7 @@ void print_usage(const char* prog) {
     std::cerr << "  SKIPBUILD_COMPILER_CHECK (or BUILDCACHE_COMPILER_CHECK)  Compiler fingerprint: mtime, version, content, none (default: mtime)\n";
     std::cerr << "  SKIPBUILD_DISABLE=1             Disable cache (passthrough)\n";
     std::cerr << "  SKIPBUILD_DEBUG=1               Debug logging (legacy)\n";
-    std::cerr << "  REMAKE_LOG=<level>              Log level: debug, info, warn, error, none (default: none)\n";
+    std::cerr << "  SKIPBUILD_LOG=<level>           Log level: debug, info, warn, error, none (default: none; legacy REMAKE_LOG)\n";
     std::cerr << "  SKIPBUILD_LOG_FILE=<path>       Append [skipbuild] logs to a file (useful under VS/MSBuild; implies info level)\n";
     std::cerr << "\n";
     std::cerr << "Config file (.skipbuild.conf):\n";
@@ -116,6 +116,23 @@ std::string find_compiler_in_path(const std::string& compiler) {
     }
     #endif
     return compiler;
+}
+
+static bool program_on_path(const std::string& name) {
+#ifdef _WIN32
+    return find_compiler_in_path(name) != name;
+#else
+    const char* path_env = std::getenv("PATH");
+    if (!path_env) return false;
+    std::stringstream ss(path_env);
+    std::string dir;
+    while (std::getline(ss, dir, ':')) {
+        if (dir.empty()) continue;
+        fs::path full = fs::path(dir) / name;
+        if (::access(full.c_str(), X_OK) == 0) return true;
+    }
+    return false;
+#endif
 }
 
 // Replay the compiler with an argv-preserving spawn.
@@ -463,6 +480,32 @@ static std::optional<std::vector<std::string>> discover_dependencies(
     return deps;
 }
 
+static void print_init_next_steps() {
+    std::cout << "\nNext, from your project root:\n"
+              << "  cmake -S . -B build -G Ninja\n"
+              << "  cmake --build build\n"
+              << "  cmake --build build --clean-first   # shows [skipbuild] HIT on unchanged code\n";
+
+    bool ninja_ok = program_on_path("ninja");
+    bool compiler_ok = program_on_path("cl") || program_on_path("g++") ||
+                       program_on_path("clang++") || program_on_path("c++");
+    if (!ninja_ok || !compiler_ok) {
+        std::cout << "\n[skipbuild] note: ";
+        if (!ninja_ok && !compiler_ok) std::cout << "`ninja` and a C++ compiler are not on your PATH in this shell.\n";
+        else if (!ninja_ok) std::cout << "`ninja` is not on your PATH in this shell.\n";
+        else std::cout << "no C++ compiler (cl/g++/clang++) is on your PATH in this shell.\n";
+#ifdef _WIN32
+        std::cout << "  On Windows, run the commands above from \"x64 Native Tools Command Prompt for VS\"\n"
+                  << "  (or \"Developer PowerShell for VS\"); both provide cl.exe and ninja.exe.\n";
+#else
+        if (!ninja_ok)
+            std::cout << "  Install Ninja: sudo apt install ninja-build  (Debian/Ubuntu) or brew install ninja (macOS).\n";
+        if (!compiler_ok)
+            std::cout << "  Install a C++ compiler (g++ or clang++) first.\n";
+#endif
+    }
+}
+
 // `skipbuild --init [path] [--dry-run]`: insert the integration snippet into a
 // CMakeLists.txt, right after project(...). Idempotent.
 int run_init_command(int argc, char** argv) {
@@ -509,6 +552,7 @@ int run_init_command(int argc, char** argv) {
     if (result.status == skipbuild::InitStatus::AlreadyDone) {
         std::cout << "[skipbuild] " << target.string()
                   << " is already integrated. Nothing to do.\n";
+        print_init_next_steps();
         return 0;
     }
     if (result.status == skipbuild::InitStatus::Error) {
@@ -532,9 +576,8 @@ int run_init_command(int argc, char** argv) {
     out << bom << result.content;
     out.close();
 
-    std::cout << "[skipbuild] integrated " << target.string() << "\n\n"
-              << "Build with Ninja so caching kicks in:\n"
-              << "  cmake -S . -B build -G Ninja && cmake --build build\n";
+    std::cout << "[skipbuild] integrated " << target.string() << "\n";
+    print_init_next_steps();
     return 0;
 }
 

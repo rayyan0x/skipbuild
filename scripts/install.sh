@@ -33,7 +33,7 @@ fi
 
 # Resolve version
 if [ "$VERSION" = "latest" ]; then
-    VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')
+    VERSION=$(curl -fsSL --retry 3 --retry-delay 1 "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')
     if [ -z "$VERSION" ]; then
         echo "Failed to determine latest version" >&2
         exit 1
@@ -52,12 +52,12 @@ mkdir -p "$INSTALL_DIR"
 TMP=$(mktemp)
 SUMS_TMP="$TMP.sha256"
 trap 'rm -f "$TMP" "$SUMS_TMP"' EXIT
-curl -fsSL "$URL" -o "$TMP"
+curl -fsSL --retry 3 --retry-delay 1 "$URL" -o "$TMP"
 chmod +x "$TMP"
 
 # Verification is mandatory: a missing sums file or an unlisted asset must not
 # silently install an unverified binary.
-if ! curl -fsSL "$SUMS_URL" -o "$SUMS_TMP"; then
+if ! curl -fsSL --retry 3 --retry-delay 1 "$SUMS_URL" -o "$SUMS_TMP"; then
     echo "Failed to download SHA256SUMS; refusing to install an unverified binary." >&2
     exit 1
 fi
@@ -77,20 +77,55 @@ echo "Checksum verified"
 mv "$TMP" "$INSTALL_DIR/skipbuild"
 echo "Installed skipbuild to $INSTALL_DIR/skipbuild"
 
-# Make it usable immediately in this shell, and explain how to persist it
+# Make it usable immediately in this shell, and persist it for future shells.
+# A script piped to `bash` (curl ... | bash) runs in a child process, so env
+# changes cannot reach the caller's shell; updating the profile is what makes
+# a new terminal pick it up.
 case ":$PATH:" in
-    *":$INSTALL_DIR:"*) ;;
+    *":$INSTALL_DIR:"*)
+        echo "Path already contains $INSTALL_DIR."
+        ;;
     *)
         export PATH="$INSTALL_DIR:$PATH"
+
+        rc=""
+        case "$(basename "${SHELL:-}")" in
+            zsh)  rc="$HOME/.zshrc" ;;
+            bash)
+                if [ "$OS" = "darwin" ]; then rc="$HOME/.bash_profile"; else rc="$HOME/.bashrc"; fi
+                ;;
+            *) ;;
+        esac
+
+        added=""
+        if [ -n "$rc" ] && [ "${SKIPBUILD_NO_MODIFY_PATH:-0}" != "1" ]; then
+            if [ ! -f "$rc" ] || ! grep -Fqs "export PATH=\"$INSTALL_DIR:\$PATH\"" "$rc"; then
+                printf '\n# added by skipbuild installer\nexport PATH="%s:$PATH"\n' "$INSTALL_DIR" >> "$rc"
+                echo "Added $INSTALL_DIR to PATH in $rc."
+            else
+                echo "$rc already adds $INSTALL_DIR to PATH."
+            fi
+            added="$rc"
+        fi
+
         echo ""
-        echo "NOTE: '$INSTALL_DIR' is not on your PATH yet."
-        echo "      This window can use skipbuild now. To make it permanent, add:"
-        echo "        export PATH=\"$INSTALL_DIR:\$PATH\""
-        echo "      to your ~/.bashrc or ~/.zshrc, then open a new terminal."
+        if [ -n "$added" ]; then
+            echo "Open a new terminal (or run 'source $added') so your shell picks up skipbuild."
+        else
+            echo "NOTE: '$INSTALL_DIR' is not on your PATH in this shell."
+            if [ -z "$rc" ]; then
+                echo "      Add this to your shell profile, then open a new terminal:"
+                echo "        export PATH=\"$INSTALL_DIR:\$PATH\""
+            elif [ "${SKIPBUILD_NO_MODIFY_PATH:-0}" = "1" ]; then
+                echo "      Add this to $rc, then open a new terminal:"
+                echo "        export PATH=\"$INSTALL_DIR:\$PATH\""
+            fi
+        fi
         ;;
 esac
 
 echo ""
-echo "skipbuild is ready."
+echo "skipbuild is installed."
 echo "  Verify:  skipbuild --version"
-echo "  CMake:   paste the 4-line snippet from the README 'Integration' section once."
+echo "  Next:    cd <your-project> && skipbuild --init"
+echo "  Build:   cmake -S . -B build -G Ninja && cmake --build build"

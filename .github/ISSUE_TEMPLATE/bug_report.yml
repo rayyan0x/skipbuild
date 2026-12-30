@@ -1,0 +1,70 @@
+name: Bug report
+description: Something broke or the cache behaved incorrectly
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing skipbuild. Please include enough detail to reproduce the problem on a clean cache.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: cache-behavior
+    attributes:
+      label: Cache behavior
+      options:
+        - Saw MISS then HIT (worked)
+        - Always MISS (never cached)
+        - HIT but wrong or stale output
+        - Crash or build failure
+        - Install, setup, or GitHub Action problem
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: skipbuild version
+      description: Output of `skipbuild --version`
+      placeholder: skipbuild 0.7.0
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and compiler
+      description: Include compiler version
+      placeholder: Windows 11 + MSVC 19.51, Ubuntu 24.04 + GCC 13, macOS 15 + Apple Clang
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Exact commands (install, --init, configure, build), and whether the project is public
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Relevant output
+      description: Lines around [skipbuild] output; include `SKIPBUILD_LOG=debug` or `skipbuild --stats` when relevant
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate
+          required: true
+        - label: I removed secrets and private paths from logs
+          required: true

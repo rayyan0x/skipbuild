@@ -67,6 +67,10 @@ skipbuild focuses on one job: content-correct C++ caching with native MSVC `.pdb
 
 **Step 1 — Install once**
 
+Download the file for your system from the [v0.7.0 release](https://github.com/rayyan0x/skipbuild/releases/tag/v0.7.0), check it against `SHA256SUMS`, and put it on your `PATH` (rename it to `skipbuild.exe` on Windows).
+
+Or use the install script:
+
 ```powershell
 # Windows (PowerShell 5.1+)
 irm https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/install.ps1 | iex

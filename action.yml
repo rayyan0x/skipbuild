@@ -11,9 +11,9 @@ inputs:
     required: false
     default: ''
   cache-key:
-    description: 'Cache key prefix (include OS, compiler, etc.)'
+    description: 'Cache key prefix (defaults to runner OS and architecture; add compiler details here if you want separate caches)'
     required: false
-    default: '${{ runner.os }}-${{ hashFiles(''**/CMakeLists.txt'') }}-${{ hashFiles(''**/*.cpp'', ''**/*.hpp'', ''**/*.h'') }}'
+    default: '${{ runner.os }}-${{ runner.arch }}'
   cache-dir:
     description: 'Cache directory (exported as SKIPBUILD_DIR)'
     required: false
@@ -73,17 +73,10 @@ runs:
         echo "CMAKE_C_COMPILER_LAUNCHER=skipbuild" >> "$GITHUB_ENV"
         echo "CMAKE_CXX_COMPILER_LAUNCHER=skipbuild" >> "$GITHUB_ENV"
 
-    - name: Restore cache
+    - name: Cache skipbuild directory
       uses: actions/cache@v4
       with:
         path: ${{ steps.cache-dir.outputs.dir }}
         key: skipbuild-${{ inputs.cache-key }}
         restore-keys: |
-          skipbuild-${{ runner.os }}-
-
-    - name: Save cache
-      if: always()
-      uses: actions/cache@v4
-      with:
-        path: ${{ steps.cache-dir.outputs.dir }}
-        key: skipbuild-${{ inputs.cache-key }}
+          skipbuild-${{ runner.os }}-${{ runner.arch }}-

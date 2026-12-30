@@ -67,16 +67,16 @@ skipbuild focuses on one job: content-correct C++ caching with native MSVC `.pdb
 
 **Step 1 — Install once**
 
-Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
+Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
 
 | Platform | Download |
 |---|---|
-| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-windows-x64.exe) |
-| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-windows-arm64.exe) |
-| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-linux-x64) |
-| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-linux-arm64) |
-| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-macos-x64) |
-| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-macos-arm64) |
+| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-windows-x64.exe) |
+| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-windows-arm64.exe) |
+| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-linux-x64) |
+| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-linux-arm64) |
+| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-macos-x64) |
+| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-macos-arm64) |
 
 Or use the install script:
 
@@ -93,7 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/ins
 Confirm it worked:
 
 ```bash
-skipbuild --version      # -> skipbuild 0.7.0
+skipbuild --version      # -> skipbuild 0.7.1
 ```
 
 **Step 2 — Turn it on for your project (once)**
@@ -146,7 +146,7 @@ $ cmake --build build --clean-first
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: rayyan0x/skipbuild@v0.7.0
+- uses: rayyan0x/skipbuild@v0.7.1
 - run: |
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
     cmake --build build --parallel

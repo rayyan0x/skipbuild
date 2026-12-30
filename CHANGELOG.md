@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-30
+
+### Changed
+- **Manual downloads in README.** Added direct per-platform release asset links and a `SHA256SUMS` link alongside the install scripts.
+
+### Fixed
+- **GitHub Action cache behavior.** The default `cache-key` is now stable (`runner.os` + `runner.arch`) instead of hashing every C++ source/header and `CMakeLists.txt`; editing a file no longer throws away the GitHub cache because skipbuild's own keys invalidate individual objects. Removed the duplicate `if: always()` cache save step so a single `actions/cache@v4` step restores and saves the cache automatically.
+
 ## [0.7.0] - 2026-12-30
 
 ### Added

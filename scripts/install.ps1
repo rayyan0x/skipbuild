@@ -25,7 +25,7 @@
     irm https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/install.ps1 | iex
 
 .EXAMPLE
-    . .\install.ps1 -Version 0.7.0   # dot-source to update PATH in the current window
+    . .\install.ps1 -Version 0.7.1   # dot-source to update PATH in the current window
 
 .PARAMETER Version
     Version tag to install (default: latest)

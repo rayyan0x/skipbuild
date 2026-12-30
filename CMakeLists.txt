@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(skipbuild LANGUAGES CXX VERSION 0.7.0)
+project(skipbuild LANGUAGES CXX VERSION 0.7.1)
 
 include(GNUInstallDirs)
 

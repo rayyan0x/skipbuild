@@ -67,7 +67,16 @@ skipbuild focuses on one job: content-correct C++ caching with native MSVC `.pdb
 
 **Step 1 — Install once**
 
-Download the file for your system from the [v0.7.0 release](https://github.com/rayyan0x/skipbuild/releases/tag/v0.7.0), check it against `SHA256SUMS`, and put it on your `PATH` (rename it to `skipbuild.exe` on Windows).
+Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
+
+| Platform | Download |
+|---|---|
+| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-windows-x64.exe) |
+| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-windows-arm64.exe) |
+| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-linux-x64) |
+| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-linux-arm64) |
+| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-macos-x64) |
+| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.0/skipbuild-macos-arm64) |
 
 Or use the install script:
 

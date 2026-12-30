@@ -31,9 +31,11 @@ else
     exit 1
 fi
 
-# Resolve version
+# Resolve version via the release redirect instead of the unauthenticated API,
+# which is rate-limited on shared CI runner IPs.
 if [ "$VERSION" = "latest" ]; then
-    VERSION=$(curl -fsSL --retry 3 --retry-delay 1 "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')
+    LATEST_URL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' --retry 3 --retry-delay 1 "https://github.com/$REPO/releases/latest" || true)
+    VERSION=$(printf '%s\n' "$LATEST_URL" | sed -nE 's#.*/releases/tag/v([^/]+)/?$#\1#p')
     if [ -z "$VERSION" ]; then
         echo "Failed to determine latest version" >&2
         exit 1

@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/rayyan0x/skipbuild)](https://github.com/rayyan0x/skipbuild/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Never compile the same C++ file twice.** skipbuild saves finished compile work and brings it back instantly when your code hasn't changed.
+**Never compile the same C++ file twice.** skipbuild is a zero-config build cache for CMake on Windows, Linux, and macOS: it saves finished compile work and brings it back instantly when your code hasn't changed.
 
 ---
 
@@ -48,6 +48,16 @@ Switch branches
 
 Benchmark method and reproduction steps: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) (`scripts/benchmark.ps1` / `scripts/benchmark.sh`).
 
+## How It Compares
+
+| Tool | Best fit | Trade-off |
+|---|---|---|
+| **skipbuild** | CMake + C++ teams, especially Windows/MSVC, who want a local cache with optional simple HTTP(S) sharing | Newer project, smaller ecosystem, no distributed compilation |
+| **ccache** | Mature general-purpose compiler cache with many storage backends | More configuration; shared/remote caching still needs a backend |
+| **sccache** | Shared caches and distributed builds across large CI fleets and multiple languages | Most useful with cloud storage or remote infrastructure; heavier setup |
+
+skipbuild focuses on one job: content-correct C++ caching with native MSVC `.pdb`/`.idb` sidecars and a single `skipbuild --init` setup for CMake/Ninja. If you need multi-language support or distributed builds, sccache is the better fit. If you want the most battle-tested general-purpose compiler cache, use ccache.
+
 ## Try It in 3 Steps
 
 **What you need:** CMake, Ninja, and a C++ compiler.
@@ -70,7 +80,7 @@ curl -fsSL https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/ins
 Confirm it worked:
 
 ```bash
-skipbuild --version      # -> skipbuild 0.6.3
+skipbuild --version      # -> skipbuild 0.7.0
 ```
 
 **Step 2 — Turn it on for your project (once)**
@@ -93,11 +103,37 @@ cmake --build build --clean-first    # clean rebuild: [skipbuild] HIT ...
 
 `MISS` means "compiled normally"; `HIT` means "restored from cache". A plain rebuild with no changes says `ninja: no work to do` — that is expected. Use `skipbuild --stats` to see hit rate and time saved.
 
+## 30-Second Demo
+
+Three-file CMake project, recorded output:
+
+```text
+# First build (cold cache)
+$ cmake --build build --clean-first
+[1/4] Building CXX object CMakeFiles/demo.dir/a.cpp.obj
+[skipbuild] MISS 94b1f73c071a -> compiling...
+[2/4] Building CXX object CMakeFiles/demo.dir/b.cpp.obj
+[skipbuild] MISS a815d3903e5c -> compiling...
+[3/4] Building CXX object CMakeFiles/demo.dir/main.cpp.obj
+[skipbuild] MISS fc6f95d7d54e -> compiling...
+[4/4] Linking CXX executable demo.exe
+
+# Clean rebuild (warm cache)
+$ cmake --build build --clean-first
+[1/4] Building CXX object CMakeFiles/demo.dir/main.cpp.obj
+[skipbuild] HIT fc6f95d7d54e
+[2/4] Building CXX object CMakeFiles/demo.dir/a.cpp.obj
+[skipbuild] HIT 94b1f73c071a
+[3/4] Building CXX object CMakeFiles/demo.dir/b.cpp.obj
+[skipbuild] HIT a815d3903e5c
+[4/4] Linking CXX executable demo.exe
+```
+
 ## Use It in GitHub Actions
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: rayyan0x/skipbuild@v0.6.3
+- uses: rayyan0x/skipbuild@v0.7.0
 - run: |
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
     cmake --build build --parallel
@@ -118,6 +154,16 @@ The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COM
 - You need distributed compilation across many machines (use sccache/distcc).
 - Your CMake project must keep the Visual Studio generator and cannot switch to Ninja/Make/NMake.
 - Your project is tiny and already compiles in a second or two.
+
+## Supported Compilers
+
+| Platform | Compilers tested in CI |
+|---|---|
+| Windows x64 / ARM64 | MSVC |
+| Linux x64 / ARM64 | GCC |
+| macOS x64 / ARM64 | Apple Clang |
+
+Other GCC/Clang toolchains may work, but are not covered by CI yet.
 
 ## How to Help Test It
 
@@ -178,7 +224,7 @@ Remote caching uses a plain HTTP(S) artifact endpoint (`PUT`/`GET`/`HEAD`; no se
 
 ### Supported build environments
 
-CI covers Windows x64/ARM64 (MSVC), Linux x64/ARM64 (GCC), and macOS x64/ARM64 (Apple Clang). Windows/MSVC is the primary platform with native PDB/IDB sidecar support.
+Windows/MSVC is the primary platform with native PDB/IDB sidecar support; see [Supported Compilers](#supported-compilers) for the CI matrix.
 
 ### If something looks off
 

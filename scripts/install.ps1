@@ -25,7 +25,7 @@
     irm https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/install.ps1 | iex
 
 .EXAMPLE
-    . .\install.ps1 -Version 0.6.3   # dot-source to update PATH in the current window
+    . .\install.ps1 -Version 0.7.0   # dot-source to update PATH in the current window
 
 .PARAMETER Version
     Version tag to install (default: latest)
@@ -69,13 +69,29 @@ function Invoke-Download([string]$Uri, [string]$OutFile) {
     }
 }
 
-function Invoke-Json([string]$Uri) {
+function Get-LatestVersion([string]$Repo) {
     $attempts = 3
     for ($i = 1; $i -le $attempts; $i++) {
         try {
-            return Invoke-RestMethod -Uri $Uri -ErrorAction Stop
+            $request = [System.Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
+            $request.AllowAutoRedirect = $false
+            $request.Method = "HEAD"
+            $request.UserAgent = "skipbuild-installer"
+            try {
+                $response = $request.GetResponse()
+            } catch [System.Net.WebException] {
+                $response = $_.Exception.Response
+                if (-not $response) { throw }
+            }
+            try {
+                $location = $response.Headers["Location"]
+            } finally {
+                $response.Close()
+            }
+            if ($location -match '/releases/tag/v([^/]+)/?$') { return $Matches[1] }
+            throw "Release redirect did not include a version tag"
         } catch {
-            if ($i -eq $attempts) { throw }
+            if ($i -eq $attempts) { throw "Failed to determine latest version: $_" }
             Start-Sleep -Seconds (2 * $i)
         }
     }
@@ -95,12 +111,7 @@ $Asset = "skipbuild-windows-$Arch.exe"
 
 # Resolve version
 if ($Version -eq "latest") {
-    try {
-        $release = Invoke-Json "https://api.github.com/repos/$Repo/releases/latest"
-        $Version = $release.tag_name -replace '^v', ''
-    } catch {
-        throw "Failed to determine latest version: $_"
-    }
+    $Version = Get-LatestVersion $Repo
 }
 
 $Url = "https://github.com/rayyan0x/skipbuild/releases/download/v$Version/$Asset"

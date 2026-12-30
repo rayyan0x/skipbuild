@@ -11,7 +11,7 @@ namespace fs = std::filesystem;
 void test_stats_hit_miss() {
     std::cout << "Testing stats hit/miss tracking..." << std::endl;
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stats-hitmiss";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stats-hitmiss";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -85,7 +85,7 @@ void test_stats_hit_miss() {
 void test_stats_clear() {
     std::cout << "Testing stats clear..." << std::endl;
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stats-clear";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stats-clear";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -177,7 +177,7 @@ void test_stats_clear() {
 void test_stats_persistence() {
     std::cout << "Testing stats persistence across Cache instances..." << std::endl;
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stats-persist";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stats-persist";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -237,7 +237,7 @@ void test_stats_persistence() {
 void test_stats_concurrent() {
     std::cout << "Testing concurrent stats updates (sequential)..." << std::endl;
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stats-concurrent";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stats-concurrent";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -293,7 +293,7 @@ void test_stats_concurrent() {
 void test_stats_update_cache_size() {
     std::cout << "Testing update_cache_size..." << std::endl;
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stats-size";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stats-size";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -334,7 +334,7 @@ void test_stats_update_cache_size() {
 void test_stats_print_summary() {
     std::cout << "Testing print_summary output..." << std::endl;
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stats-print";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stats-print";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     

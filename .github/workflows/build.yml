@@ -127,6 +127,36 @@ jobs:
           if ((Invoke-Cc) -match "HIT") { throw "header edit did not invalidate the cache" }
           Write-Host "windows launcher smoke test passed"
 
+  # Exercises the composite action at the repository root the same way a
+  # Marketplace consumer would: install, configure the launcher, cache, build.
+  action-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./
+
+      - name: Build a sample project through the action
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          cat > "$tmp/CMakeLists.txt" <<'EOF'
+          cmake_minimum_required(VERSION 3.24)
+          project(action_smoke CXX)
+          add_executable(action_smoke main.cpp)
+          EOF
+          printf 'int main(){return 0;}\n' > "$tmp/main.cpp"
+          skipbuild --version
+          cmake -S "$tmp" -B "$tmp/build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$tmp/build" --parallel
+          second="$(cmake --build "$tmp/build" --clean-first --parallel 2>&1)"
+          printf '%s\n' "$second"
+          if ! printf '%s' "$second" | grep -q "\[skipbuild\] HIT"; then
+            echo "FAIL: expected a skipbuild cache hit through the action" >&2
+            exit 1
+          fi
+
   # Warnings-as-errors build (/W4 /WX on MSVC, -Wall -Wextra -Werror elsewhere).
   strict:
     runs-on: windows-latest
@@ -162,7 +192,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, strict, sanitizers, launcher-smoke, launcher-smoke-windows]
+    needs: [build, strict, sanitizers, launcher-smoke, launcher-smoke-windows, action-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write

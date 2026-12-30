@@ -98,7 +98,7 @@ static void test_transient_decompression() {
     const int64_t stored_size = cache.get_stats().total_size;
     assert(stored_size > 0 && "entry should have a stored size");
 
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
     assert(fs::exists(key_dir / "r.o.zst") && "compressed blob should be stored");
 
     auto entry = cache.get(key);

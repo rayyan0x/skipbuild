@@ -6,7 +6,6 @@
 #include <mutex>
 #include <map>
 #include <memory>
-#include <iostream>
 #include "config.hpp"
 #include "stats.hpp"
 
@@ -318,26 +317,6 @@ std::optional<LinkerCommand> parse_linker_command(int argc, char* argv[]);
 std::string get_linker_hash(const std::string& linker_path);
 CacheKey compute_linker_key(const LinkerCommand& cmd);
 
-// Compression support (requires ZSTD)
-#if REMAKE_HAVE_ZSTD
-namespace skipbuild {
-enum class CompressionAlgorithm {
-    ZSTD,
-    LZ4
-};
-
-struct CompressionConfig {
-    CompressionAlgorithm algorithm = CompressionAlgorithm::ZSTD;
-    int level = 3;  // ZSTD level 3 (fast, good ratio)
-};
-
-bool compress_buffer(const std::vector<uint8_t>& input, std::vector<uint8_t>& output, const CompressionConfig& config = {});
-bool decompress_buffer(const std::vector<uint8_t>& input, std::vector<uint8_t>& output, const CompressionConfig& config = {});
-bool compress_file(const std::filesystem::path& input_path, const std::filesystem::path& output_path, const CompressionConfig& config = {});
-bool decompress_file(const std::filesystem::path& input_path, const std::filesystem::path& output_path, const CompressionConfig& config = {});
-}
-#endif // REMAKE_HAVE_ZSTD
-
 // Resiliency & Fail-Safe Fallbacks
 struct FallbackResult {
     int exit_code = -1;
@@ -349,49 +328,6 @@ struct FallbackResult {
 
 // Execute native compiler directly with full stdout/stderr passthrough
 FallbackResult execute_native_compiler(const std::vector<std::string>& args, const std::string& compiler_path = "");
-
-// Safe cache get with automatic fallback on any error
-template<typename CacheType>
-std::optional<typename CacheType::EntryType> safe_cache_get(CacheType& cache, const typename CacheType::KeyType& key, 
-                                                               const std::vector<std::string>& compiler_args,
-                                                               const std::string& compiler_path = "") {
-    try {
-        auto entry = cache.get(key);
-        if (entry) return entry;
-    } catch (const std::exception& e) {
-        std::cerr << "[build-cache warning] Cache read failed: " << e.what() << ". Falling back to native compilation.\n";
-        // Try to purge corrupted entry
-        try {
-            // Cache doesn't have direct purge by key, but get() already handles corruption
-        } catch (...) {}
-    } catch (...) {
-        std::cerr << "[build-cache warning] Cache read failed: unknown error. Falling back to native compilation.\n";
-    }
-    return std::nullopt;
-}
-
-// Safe cache put - never throws, logs warning on failure
-template<typename CacheType>
-bool safe_cache_put(CacheType& cache, const typename CacheType::KeyType& key,
-                    const std::vector<std::filesystem::path>& outputs,
-                    const std::vector<std::pair<std::filesystem::path, SidecarType>>& sidecars = {}) {
-    try {
-        return cache.put(key, outputs, sidecars);
-    } catch (const std::exception& e) {
-        std::cerr << "[build-cache warning] Cache write failed: " << e.what() << ". Build output preserved.\n";
-        return false;
-    } catch (...) {
-        std::cerr << "[build-cache warning] Cache write failed: unknown error. Build output preserved.\n";
-        return false;
-    }
-}
-
-// Network timeout configuration
-struct NetworkTimeoutConfig {
-    int connect_timeout_ms = 3000;   // 3 seconds
-    int read_timeout_ms = 3000;      // 3 seconds
-    int max_retries = 1;             // Minimal retries for fail-fast
-};
 
 // Logging
 enum class LogLevel {

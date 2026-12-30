@@ -80,4 +80,4 @@ private:
     static std::string trim(const std::string& s);
 };
 
-} // namespace remake
+} // namespace skipbuild

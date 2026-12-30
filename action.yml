@@ -1,0 +1,89 @@
+name: 'skipbuild Build Cache'
+description: 'Cache C++ object files across builds for faster compilation'
+author: 'rayyan0x'
+branding:
+  icon: 'zap'
+  color: 'blue'
+
+inputs:
+  version:
+    description: 'skipbuild release version to install (defaults to the action tag, or latest if not pinned to a version tag)'
+    required: false
+    default: ''
+  cache-key:
+    description: 'Cache key prefix (include OS, compiler, etc.)'
+    required: false
+    default: '${{ runner.os }}-${{ hashFiles(''**/CMakeLists.txt'') }}-${{ hashFiles(''**/*.cpp'', ''**/*.hpp'', ''**/*.h'') }}'
+  cache-dir:
+    description: 'Cache directory (exported as SKIPBUILD_DIR)'
+    required: false
+    default: '~/.cache/skipbuild'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install skipbuild
+      shell: bash
+      env:
+        SKIPBUILD_ACTION_REF: ${{ github.action_ref }}
+        SKIPBUILD_INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        version="$SKIPBUILD_INPUT_VERSION"
+        if [ -z "$version" ] || [ "$version" = "latest" ]; then
+          case "$SKIPBUILD_ACTION_REF" in
+            v[0-9]*) version="${SKIPBUILD_ACTION_REF#v}" ;;
+            *) version="latest" ;;
+          esac
+        fi
+        scripts_dir="${GITHUB_ACTION_PATH}/scripts"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          pwsh -NoProfile -File "$scripts_dir/install.ps1" -Version "$version"
+          echo "${LOCALAPPDATA}\\skipbuild\\bin" >> "$GITHUB_PATH"
+        else
+          SKIPBUILD_NO_MODIFY_PATH=1 bash "$scripts_dir/install.sh" "$version"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        fi
+
+    - name: Configure cache directory
+      id: cache-dir
+      shell: bash
+      env:
+        SKIPBUILD_INPUT_CACHE_DIR: ${{ inputs.cache-dir }}
+      run: |
+        set -euo pipefail
+        dir="$SKIPBUILD_INPUT_CACHE_DIR"
+        case "$dir" in
+          "~") dir="$HOME" ;;
+          "~/"*) dir="$HOME/${dir:2}" ;;
+        esac
+        mkdir -p "$dir"
+        if [ "$RUNNER_OS" = "Windows" ] && command -v cygpath >/dev/null 2>&1; then
+          dir="$(cygpath -w "$dir")"
+        fi
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+        {
+          echo "SKIPBUILD_DIR=$dir"
+          echo "SKIPBUILD_CACHE_DIR=$dir"
+        } >> "$GITHUB_ENV"
+
+    - name: Enable compiler launcher
+      shell: bash
+      run: |
+        echo "CMAKE_C_COMPILER_LAUNCHER=skipbuild" >> "$GITHUB_ENV"
+        echo "CMAKE_CXX_COMPILER_LAUNCHER=skipbuild" >> "$GITHUB_ENV"
+
+    - name: Restore cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.cache-dir.outputs.dir }}
+        key: skipbuild-${{ inputs.cache-key }}
+        restore-keys: |
+          skipbuild-${{ runner.os }}-
+
+    - name: Save cache
+      if: always()
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.cache-dir.outputs.dir }}
+        key: skipbuild-${{ inputs.cache-key }}

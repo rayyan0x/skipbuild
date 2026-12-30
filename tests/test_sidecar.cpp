@@ -10,11 +10,11 @@ int main() {
     std::cout << "Starting sidecar test...\n";
     std::cout.flush();
     
-    fs::path test_cache = fs::temp_directory_path() / "remake-test-sidecar";
+    fs::path test_cache = fs::temp_directory_path() / "skipbuild-test-sidecar";
     if (fs::exists(test_cache)) fs::remove_all(test_cache);
     fs::create_directories(test_cache);
     
-    fs::path work_dir = fs::temp_directory_path() / "remake-test-sidecar-work";
+    fs::path work_dir = fs::temp_directory_path() / "skipbuild-test-sidecar-work";
     if (fs::exists(work_dir)) fs::remove_all(work_dir);
     fs::create_directories(work_dir);
     
@@ -143,7 +143,7 @@ int main() {
     std::cout << "Testing compression_enabled=false storage...\n";
     std::cout.flush();
 
-    fs::path raw_cache_dir = fs::temp_directory_path() / "remake-test-sidecar-raw";
+    fs::path raw_cache_dir = fs::temp_directory_path() / "skipbuild-test-sidecar-raw";
     if (fs::exists(raw_cache_dir)) fs::remove_all(raw_cache_dir);
     fs::create_directories(raw_cache_dir);
 
@@ -179,7 +179,7 @@ int main() {
     std::cout << "Testing zero-byte sidecar handling...\n";
     std::cout.flush();
 
-    fs::path empty_cache_dir = fs::temp_directory_path() / "remake-test-sidecar-empty";
+    fs::path empty_cache_dir = fs::temp_directory_path() / "skipbuild-test-sidecar-empty";
     if (fs::exists(empty_cache_dir)) fs::remove_all(empty_cache_dir);
     fs::create_directories(empty_cache_dir);
 

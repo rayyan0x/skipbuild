@@ -1,6 +1,7 @@
 #include "core.hpp"
 #include "crypto.hpp"
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <iomanip>
 #include <ctime>
@@ -22,16 +23,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <winhttp.h>
-#include <wincrypt.h>
 #pragma comment(lib, "winhttp.lib")
-#pragma comment(lib, "crypt32.lib")
 #endif
 
-#if REMAKE_HAVE_CURL
-#include <curl/curl.h>
-#endif
-
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
 #include <zstd.h>
 #endif
 
@@ -100,7 +95,7 @@ static std::optional<std::string> sanitize_remote_name(const std::string& name) 
 }
 
 static bool compress_data(const std::vector<uint8_t>& input, std::vector<uint8_t>& output) {
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
     size_t max_compressed = ZSTD_compressBound(input.size());
     output.resize(max_compressed);
     size_t compressed_size = ZSTD_compress(output.data(), output.size(), input.data(), input.size(), 3);
@@ -118,7 +113,7 @@ static bool compress_data(const std::vector<uint8_t>& input, std::vector<uint8_t
 // claim an enormous size and exhaust memory), and bounds the total output to
 // guard against decompression bombs.
 static bool decompress_zstd_bounded(const std::vector<uint8_t>& input, std::vector<uint8_t>& output) {
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
     static constexpr size_t kMaxOutputBytes = static_cast<size_t>(4) * 1024 * 1024 * 1024; // 4 GiB
     if (input.empty()) return false;
 
@@ -481,7 +476,7 @@ static bool atomic_replace_file(const std::filesystem::path& src, const std::fil
 }
 
 // Compression/Decompression using ZSTD
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
 
 static bool compress_buffer(const std::vector<uint8_t>& input, std::vector<uint8_t>& output, int level = 3) {
     size_t max_compressed = ZSTD_compressBound(input.size());
@@ -555,7 +550,7 @@ static bool decompress_file(const std::filesystem::path& input_path, const std::
     return true;
 }
 
-#endif // REMAKE_HAVE_ZSTD
+#endif // SKIPBUILD_HAVE_ZSTD
 
 // Helper to compute file hash
 static std::string compute_file_hash(const std::filesystem::path& path) {
@@ -850,7 +845,7 @@ static bool store_cache_file(const std::filesystem::path& src,
     std::filesystem::path temp_dest = make_temp_path(key_dir, "cache_" + stored_name);
 
     bool written = false;
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
     if (compress) {
         written = compress_file(src, temp_dest);
     } else
@@ -922,7 +917,7 @@ bool Cache::put(const CacheKey& key, const std::vector<std::filesystem::path>& o
         // Compression is a documented user-facing option; honour it at runtime
         // instead of always compressing whenever zstd happens to be available.
         bool use_compression = false;
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
         use_compression = config_.compression_enabled;
 #endif
 
@@ -1114,7 +1109,7 @@ std::optional<CacheEntry> Cache::safe_get(const CacheKey& key,
 
                 // Persist the (already compressed) blob under its canonical name.
                 if (!config_.read_only) {
-                #if REMAKE_HAVE_ZSTD
+                #if SKIPBUILD_HAVE_ZSTD
                     fs::path dest = key_dir / (*safe_name + ".zst");
                     if (!write_file(dest, artifact.data)) {
                         drop_stage();
@@ -1158,7 +1153,7 @@ std::optional<CacheEntry> Cache::safe_get(const CacheKey& key,
             if (!config_.read_only) {
                 fs::path meta_file = key_dir / "meta.json";
                 fs::path meta_temp = make_temp_path(key_dir, "meta.json");
-#if REMAKE_HAVE_ZSTD
+#if SKIPBUILD_HAVE_ZSTD
                 const bool stored_compressed = true;  // remote artifacts are zstd-compressed
 #else
                 const bool stored_compressed = false;
@@ -1350,7 +1345,7 @@ std::optional<CacheEntry> Cache::get(const CacheKey& key) const {
                             std::filesystem::path artifact_path;
                             bool materialized = false;
 
-                            #if REMAKE_HAVE_ZSTD
+                            #if SKIPBUILD_HAVE_ZSTD
                             if (ext == ".zst") {
                                 // Materialise the artifact into a private staging
                                 // directory rather than the shared entry directory.
@@ -2711,37 +2706,11 @@ static std::wstring to_wide(const std::string& s) {
     return w;
 }
 
-// Simple SHA256 using Windows CryptoAPI
-[[maybe_unused]] static std::string compute_sha256_winhttp(const std::vector<uint8_t>& data) {
-    HCRYPTPROV hProv = 0;
-    HCRYPTHASH hHash = 0;
-    std::string result;
-    
-    if (CryptAcquireContext(&hProv, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT)) {
-        if (CryptCreateHash(hProv, CALG_SHA_256, 0, 0, &hHash)) {
-            if (CryptHashData(hHash, data.data(), static_cast<DWORD>(data.size()), 0)) {
-                DWORD hash_len = 32;
-                std::vector<BYTE> hash(hash_len);
-                if (CryptGetHashParam(hHash, HP_HASHVAL, hash.data(), &hash_len, 0)) {
-                    std::ostringstream oss;
-                    for (BYTE b : hash) {
-                        oss << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(b);
-                    }
-                    result = oss.str();
-                }
-            }
-            CryptDestroyHash(hHash);
-        }
-        CryptReleaseContext(hProv, 0);
-    }
-    return result;
-}
-
 // WinHTTP client
 
 class WinHttpClient {
     WinHttpHandle session_;
-    std::wstring user_agent_ = L"remake/" SKIPBUILD_WVERSION;
+    std::wstring user_agent_ = L"skipbuild/" SKIPBUILD_WVERSION;
     int connect_timeout_ms_ = 3000;
     int read_timeout_ms_ = 3000;
     bool verify_ssl_ = true;
@@ -2904,7 +2873,7 @@ public:
 // POSIX socket HTTP client for Linux/macOS
 class PosixHttpClient {
     int socket_fd_ = -1;
-    std::string user_agent_ = "remake/" SKIPBUILD_VERSION;
+    std::string user_agent_ = "skipbuild/" SKIPBUILD_VERSION;
     int connect_timeout_ms_ = 3000;
     int read_timeout_ms_ = 3000;
     bool verify_ssl_ = true;  // Unused: the raw-socket client has no TLS and rejects https://

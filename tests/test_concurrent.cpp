@@ -11,7 +11,7 @@
 namespace fs = std::filesystem;
 
 int main() {
-    fs::path test_cache = fs::temp_directory_path() / "remake-test-concurrent";
+    fs::path test_cache = fs::temp_directory_path() / "skipbuild-test-concurrent";
     if (fs::exists(test_cache)) fs::remove_all(test_cache);
     fs::create_directories(test_cache);
     

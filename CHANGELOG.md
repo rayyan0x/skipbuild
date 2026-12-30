@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Architecture and benchmark documentation.** `docs/ARCHITECTURE.md` documents cache-key invariants, compiler dependency discovery, on-disk and remote layouts, eviction, and fail-open behavior. `docs/BENCHMARKS.md` plus `scripts/benchmark.ps1` and `scripts/benchmark.sh` make clean-rebuild benchmarks reproducible.
+
+### Changed
+- **Marketplace-ready action.** Moved `action.yml` to the repository root, added branding, and added an `action-smoke` CI job that installs and builds a sample CMake project through the action. The installer version now follows the action tag by default (falling back to latest for branch/`main` usage), and the action no longer edits shell profiles on CI runners.
+- **Internal cleanup.** Renamed legacy `remake`/`REMAKE_*` internal comments, test temp directories, CMake targets/macros, and remote User-Agent strings to `skipbuild`; removed unused declarations and dead code; remote configuration tests now exercise the real `RemoteCache::Config` instead of being compiled out.
+
+### Fixed
+- **Action cache directory is resolved correctly.** `~/.cache/skipbuild` is expanded to a real path (Windows path on Windows) before being exported as `SKIPBUILD_DIR`/`SKIPBUILD_CACHE_DIR`, so the cache path used by skipbuild matches the path restored/saved by `actions/cache`.
+
 ## [0.6.3] - 2026-12-27
 
 ### Changed

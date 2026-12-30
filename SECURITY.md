@@ -7,8 +7,8 @@ not maintained.
 
 | Version | Supported |
 | ------- | ----------------- |
-| 0.3.x   | :white_check_mark: |
-| < 0.3   | :x: |
+| 0.6.x   | :white_check_mark: |
+| < 0.6   | :x: |
 
 ## Reporting a Vulnerability
 

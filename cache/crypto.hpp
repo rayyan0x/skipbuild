@@ -231,4 +231,4 @@ inline std::string hmac_sha256_hex(const std::string& key, const void* data, siz
 }
 
 } // namespace crypto
-} // namespace remake
+} // namespace skipbuild

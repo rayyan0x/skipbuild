@@ -46,6 +46,8 @@ Switch branches
 
 **Where it shines:** clean rebuilds, branch switches, deleting `build/`, and CI fresh runners. **Where it doesn't:** day-to-day no-change incremental builds.
 
+Benchmark method and reproduction steps: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) (`scripts/benchmark.ps1` / `scripts/benchmark.sh`).
+
 ## Try It in 3 Steps
 
 **What you need:** CMake, Ninja, and a C++ compiler.
@@ -90,6 +92,18 @@ cmake --build build --clean-first    # clean rebuild: [skipbuild] HIT ...
 ```
 
 `MISS` means "compiled normally"; `HIT` means "restored from cache". A plain rebuild with no changes says `ninja: no work to do` — that is expected. Use `skipbuild --stats` to see hit rate and time saved.
+
+## Use It in GitHub Actions
+
+```yaml
+- uses: actions/checkout@v4
+- uses: rayyan0x/skipbuild@v0.6.3
+- run: |
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --parallel
+```
+
+The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`, and caches `~/.cache/skipbuild` between runs. Inputs: `version`, `cache-key`, `cache-dir`.
 
 ## Who It's For (and Who Should Skip It)
 
@@ -160,7 +174,7 @@ Precedence: CLI flags > environment variables > config file (`.skipbuild.conf`).
 
 Other CLI commands: `skipbuild --stats`, `--clear-stats`, `--clean`, `--init [CMakeLists.txt] [--dry-run]`, `--remote-stats`, `--version`, `--help`.
 
-Remote caching speaks HTTP/S3-compatible APIs, verifies artifact checksums, and never sends an auth header over plaintext HTTP unless `SKIPBUILD_REMOTE_ALLOW_INSECURE=1` is set. Non-Windows builds have no TLS client and reject `https://` remote URLs.
+Remote caching uses a plain HTTP(S) artifact endpoint (`PUT`/`GET`/`HEAD`; no server is bundled), verifies artifact checksums, and never sends an auth header over plaintext HTTP unless `SKIPBUILD_REMOTE_ALLOW_INSECURE=1` is set. Non-Windows builds have no TLS client and reject `https://` remote URLs. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for cache-key invariants, dependency discovery per compiler, on-disk layout, eviction, and the remote protocol.
 
 ### Supported build environments
 

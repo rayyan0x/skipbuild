@@ -733,7 +733,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Debug logging (moved earlier for MSBuild detection)
-    // Use REMAKE_LOG environment variable for log level (debug/info/warn/error/none)
+    // Use SKIPBUILD_LOG (legacy REMAKE_LOG fallback) for log level (debug/info/warn/error/none)
     // SKIPBUILD_DEBUG=1 is still supported for backwards compatibility
     bool debug = skipbuild::get_log_level() >= skipbuild::LogLevel::Debug;
 

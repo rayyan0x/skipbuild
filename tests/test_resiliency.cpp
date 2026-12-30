@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "remote.hpp"
 #include <cassert>
 #include <iostream>
 #include <filesystem>
@@ -11,7 +12,7 @@ namespace fs = std::filesystem;
 void test_corrupted_cache_entry() {
     std::cout << "Testing corrupted cache entry handling...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-corrupted";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-corrupted";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -52,10 +53,10 @@ void test_corrupted_cache_entry() {
 
 void test_truncated_zstd_entry() {
     std::cout << "Testing truncated zstd entry handling...\n";
-#if !REMAKE_HAVE_ZSTD
+#if !SKIPBUILD_HAVE_ZSTD
     std::cout << "  SKIP: built without zstd\n";
 #else
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-truncated-zstd";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-truncated-zstd";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
 
@@ -109,7 +110,7 @@ void test_truncated_zstd_entry() {
 void test_file_lock_release_and_relock() {
     std::cout << "Testing file lock release and re-acquire...\n";
 
-    fs::path dir = fs::temp_directory_path() / "remake-test-filelock";
+    fs::path dir = fs::temp_directory_path() / "skipbuild-test-filelock";
     if (fs::exists(dir)) fs::remove_all(dir);
     fs::create_directories(dir);
     fs::path lock_path = dir / "test.lock";
@@ -143,7 +144,7 @@ void test_file_lock_release_and_relock() {
 void test_cache_put_failure_disk_full_simulation() {
     std::cout << "Testing cache put failure handling (permission denied)...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-put-fail";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-put-fail";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -193,7 +194,7 @@ void test_cache_put_failure_disk_full_simulation() {
 void test_safe_get_vs_get() {
     std::cout << "Testing safe_get vs get behavior...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-safe-get";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-safe-get";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -261,58 +262,64 @@ void test_execute_native_compiler() {
     std::cout << "    Output: " << result2.stdout_output.substr(0, 40) << "\n";
 }
 
+static void set_env_var(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value ? value : "");
+#else
+    if (value) setenv(name, value, 1);
+    else unsetenv(name);
+#endif
+}
+
 void test_remote_cache_config_timeouts() {
     std::cout << "Testing remote cache timeout configuration...\n";
-    
-    #if REMAKE_HAVE_CURL
-    skipbuild::RemoteCacheConfig config = skipbuild::RemoteCache::from_env();
-    
-    // Check default values
-    assert(config.connect_timeout_ms == 3000);
-    assert(config.read_timeout_ms == 3000);
-    assert(config.max_retries == 1);
-    std::cout << "  PASS: Default timeout values are fail-fast (3s connect, 3s read, 1 retry)\n";
-    
-    // Test setting custom values
-    config.connect_timeout_ms = 5000;
-    config.read_timeout_ms = 10000;
-    config.max_retries = 2;
-    assert(config.connect_timeout_ms == 5000);
-    assert(config.read_timeout_ms == 10000);
+
+    skipbuild::RemoteCache::Config defaults;
+    assert(defaults.connect_timeout_ms == 3000);
+    assert(defaults.read_timeout_ms == 3000);
+    assert(defaults.max_retries == 1);
+    assert(!defaults.read_only);
+    assert(defaults.verify_ssl);
+    assert(!defaults.allow_insecure);
+    std::cout << "  PASS: Default values are fail-fast (3s connect, 3s read, 1 retry)\n";
+
+    set_env_var("SKIPBUILD_REMOTE_URL", "http://cache.test:8080");
+    set_env_var("SKIPBUILD_REMOTE_READ_ONLY", "true");
+    set_env_var("SKIPBUILD_REMOTE_CONNECT_TIMEOUT", "4500");
+    set_env_var("SKIPBUILD_REMOTE_READ_TIMEOUT", "6500");
+    set_env_var("SKIPBUILD_REMOTE_MAX_RETRIES", "2");
+    set_env_var("SKIPBUILD_REMOTE_VERIFY_SSL", "0");
+    skipbuild::RemoteCache::Config config = skipbuild::RemoteCache::from_env();
+    set_env_var("SKIPBUILD_REMOTE_URL", nullptr);
+    set_env_var("SKIPBUILD_REMOTE_READ_ONLY", nullptr);
+    set_env_var("SKIPBUILD_REMOTE_CONNECT_TIMEOUT", nullptr);
+    set_env_var("SKIPBUILD_REMOTE_READ_TIMEOUT", nullptr);
+    set_env_var("SKIPBUILD_REMOTE_MAX_RETRIES", nullptr);
+    set_env_var("SKIPBUILD_REMOTE_VERIFY_SSL", nullptr);
+
+    assert(config.url == "http://cache.test:8080");
+    assert(config.read_only);
+    assert(config.connect_timeout_ms == 4500);
+    assert(config.read_timeout_ms == 6500);
     assert(config.max_retries == 2);
-    std::cout << "  PASS: Custom timeout values can be set\n";
-    #else
-    std::cout << "  SKIP: CURL not available\n";
-    #endif
+    assert(!config.verify_ssl);
+    std::cout << "  PASS: Environment values are parsed into RemoteCache::Config\n";
 }
 
 void test_network_fail_fast_simulation() {
-    std::cout << "Testing network fail-fast behavior (simulated)...\n";
-    
-    // This test verifies the logic in curl_request for fail-fast on 503/500
-    // We can't easily test actual network without a test server, but we can verify
-    // the configuration is set correctly
-    
-    #if REMAKE_HAVE_CURL
-    skipbuild::RemoteCacheConfig config;
-    config.connect_timeout_ms = 3000;
-    config.read_timeout_ms = 3000;
-    config.max_retries = 1;
-    
-    // Verify the settings that enable fail-fast
-    assert(config.connect_timeout_ms <= 5000); // Aggressive timeout
+    std::cout << "Testing network fail-fast configuration...\n";
+
+    skipbuild::RemoteCache::Config config;
+    assert(config.connect_timeout_ms <= 5000);
     assert(config.read_timeout_ms <= 5000);
-    assert(config.max_retries <= 1); // Minimal retries
-    std::cout << "  PASS: Network config enables fail-fast behavior\n";
-    #else
-    std::cout << "  SKIP: CURL not available\n";
-    #endif
+    assert(config.max_retries <= 1);
+    std::cout << "  PASS: Default network settings enable fail-fast behavior\n";
 }
 
 void test_cache_restore_failure_fallback() {
     std::cout << "Testing cache restore failure triggers fallback...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-restore-fail";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-restore-fail";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -378,7 +385,7 @@ void test_cache_restore_failure_fallback() {
 void test_stale_temp_file_not_corruption() {
     std::cout << "Testing stale temp file does not invalidate an entry...\n";
 
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-stale-temp";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-stale-temp";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
 

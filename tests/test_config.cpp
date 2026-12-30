@@ -37,7 +37,7 @@ eviction_target_ratio = 0.9
 void test_parse_file() {
     std::cout << "Testing config file parsing...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-config";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-config";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -147,7 +147,7 @@ void test_apply_values() {
 void test_precedence_hierarchy() {
     std::cout << "Testing configuration precedence hierarchy...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-precedence";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-precedence";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -319,7 +319,7 @@ Cache_Dir = /cache2
 void test_config_with_cli_overrides() {
     std::cout << "Testing config with CLI overrides...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-cli-override";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-cli-override";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -368,7 +368,7 @@ void test_config_with_cli_overrides() {
 void test_project_config_upward_search() {
     std::cout << "Testing upward project config discovery...\n";
 
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-upward-config";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-upward-config";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::path build_dir = test_dir / "build" / "nested";
     fs::create_directories(build_dir);

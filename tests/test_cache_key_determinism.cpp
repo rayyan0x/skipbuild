@@ -13,7 +13,7 @@ void test_compiler_hash_changes_on_binary_change() {
     std::cout << "Testing compiler hash changes on binary change...\n";
     
     // Create a fake compiler binary
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-compiler-hash";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-compiler-hash";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -83,7 +83,7 @@ void test_path_normalization() {
 void test_cache_key_determinism() {
     std::cout << "Testing cache key determinism...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-key-determinism";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-key-determinism";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -136,8 +136,8 @@ void test_cache_key_same_across_different_build_dirs() {
     std::cout << "Testing cache key same across different build directories...\n";
     
     // Simulate two developers building from different directories
-    fs::path test_dir1 = fs::temp_directory_path() / "remake-test-user1" / "project";
-    fs::path test_dir2 = fs::temp_directory_path() / "remake-test-user2" / "myproject";
+    fs::path test_dir1 = fs::temp_directory_path() / "skipbuild-test-user1" / "project";
+    fs::path test_dir2 = fs::temp_directory_path() / "skipbuild-test-user2" / "myproject";
     
     if (fs::exists(test_dir1)) fs::remove_all(test_dir1);
     if (fs::exists(test_dir2)) fs::remove_all(test_dir2);
@@ -165,7 +165,7 @@ void test_cache_key_same_across_different_build_dirs() {
 void test_key_fields_cannot_alias() {
     std::cout << "Testing key fields cannot collide across delimiters...\n";
 
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-key-delim";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-key-delim";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir / "src");
     std::ofstream(test_dir / "src" / "main.cpp") << "int main() { return 0; }";
@@ -186,7 +186,7 @@ void test_key_fields_cannot_alias() {
 void test_debug_info_keys_include_paths() {
     std::cout << "Testing debug builds are not shared across checkouts...\n";
 
-    fs::path root = fs::temp_directory_path() / "remake-test-debug-keys";
+    fs::path root = fs::temp_directory_path() / "skipbuild-test-debug-keys";
     fs::path dir1 = root / "user1" / "project";
     fs::path dir2 = root / "user2" / "project";
     if (fs::exists(root)) fs::remove_all(root);
@@ -272,7 +272,7 @@ void test_environment_variable_hash() {
 void test_find_build_root() {
     std::cout << "Testing find_build_root...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-build-root";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-build-root";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir / "src" / "subdir");
     
@@ -298,7 +298,7 @@ void test_find_build_root() {
 void test_linker_key_normalization() {
     std::cout << "Testing linker key normalization...\n";
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-linker";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-linker";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -363,7 +363,7 @@ void test_compiler_check_modes() {
     using skipbuild::CompilerCheckMode;
     auto saved = skipbuild::get_compiler_check_mode();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-compiler-check";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-compiler-check";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     
@@ -415,14 +415,14 @@ void test_compiler_check_modes() {
 
 void test_log_file_output() {
     std::cout << "Testing SKIPBUILD_LOG_FILE capture...\n";
-    fs::path log_path = fs::temp_directory_path() / "remake-test-logfile.log";
+    fs::path log_path = fs::temp_directory_path() / "skipbuild-test-logfile.log";
     if (fs::exists(log_path)) fs::remove(log_path);
     
 #ifdef _WIN32
-    _putenv_s("REMAKE_LOG", "debug");
+    _putenv_s("SKIPBUILD_LOG", "debug");
     _putenv_s("SKIPBUILD_LOG_FILE", log_path.string().c_str());
 #else
-    setenv("REMAKE_LOG", "debug", 1);
+    setenv("SKIPBUILD_LOG", "debug", 1);
     setenv("SKIPBUILD_LOG_FILE", log_path.string().c_str(), 1);
 #endif
     
@@ -436,10 +436,10 @@ void test_log_file_output() {
     std::cout << "  PASS: log line written to SKIPBUILD_LOG_FILE\n";
     
 #ifdef _WIN32
-    _putenv_s("REMAKE_LOG", "");
+    _putenv_s("SKIPBUILD_LOG", "");
     _putenv_s("SKIPBUILD_LOG_FILE", "");
 #else
-    unsetenv("REMAKE_LOG");
+    unsetenv("SKIPBUILD_LOG");
     unsetenv("SKIPBUILD_LOG_FILE");
 #endif
     std::error_code ec;
@@ -451,7 +451,7 @@ void test_compiler_hash_changes_on_binary_change(const fs::path& self_exe) {
     
     // Use the test binary itself as a real executable
     // Copy it to two different names and modify one to change mtime
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-compiler-hash";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-compiler-hash";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     

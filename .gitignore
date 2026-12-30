@@ -43,8 +43,6 @@ CMakeCache.txt
 *.user
 
 # Cache test temp dirs
-remake_verify_*
-remake-test-*
 skipbuild-test-*
 
 # IDE/Editor

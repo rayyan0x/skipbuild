@@ -29,13 +29,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(zstd)
 
-set(REMAKE_ZSTD_TARGET libzstd_static)
+set(SKIPBUILD_ZSTD_TARGET libzstd_static)
 set(ZSTD_INCLUDE_DIRS ${zstd_SOURCE_DIR}/lib ${zstd_SOURCE_DIR}/lib/common)
-set(REMAKE_HAVE_ZSTD 1)
+set(SKIPBUILD_HAVE_ZSTD 1)
 
 # Core library
-add_library(remake_core STATIC cache/core.cpp cache/stats.cpp cache/config.cpp)
-target_include_directories(remake_core PUBLIC
+add_library(skipbuild_core STATIC cache/core.cpp cache/stats.cpp cache/config.cpp)
+target_include_directories(skipbuild_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cache>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/skipbuild>
 )
@@ -44,19 +44,19 @@ if(ZSTD_INCLUDE_DIRS)
     # zstd's own CMake does not export its include dirs, so the core library
     # needs them; they are PRIVATE because core.hpp does not include zstd.h and
     # build-tree paths must not leak into the exported target.
-    target_include_directories(remake_core PRIVATE ${ZSTD_INCLUDE_DIRS})
+    target_include_directories(skipbuild_core PRIVATE ${ZSTD_INCLUDE_DIRS})
 endif()
 
-target_link_libraries(remake_core PUBLIC ${REMAKE_ZSTD_TARGET})
-target_compile_definitions(remake_core PUBLIC
-    REMAKE_HAVE_ZSTD=1
+target_link_libraries(skipbuild_core PUBLIC ${SKIPBUILD_ZSTD_TARGET})
+target_compile_definitions(skipbuild_core PUBLIC
+    SKIPBUILD_HAVE_ZSTD=1
     SKIPBUILD_VERSION="${PROJECT_VERSION}"
     SKIPBUILD_WVERSION=L"${PROJECT_VERSION}"
 )
 
 # CLI tool
 add_executable(skipbuild cli/main.cpp)
-target_link_libraries(skipbuild remake_core)
+target_link_libraries(skipbuild skipbuild_core)
 
 # Tests
 enable_testing()
@@ -102,24 +102,24 @@ endfunction()
 
 foreach(t cache concurrent multiprocess eviction sidecar cache_key_determinism resiliency config stats pch response_file key_soundness auto_clear)
     add_executable(test_${t} tests/test_${t}.cpp)
-    target_link_libraries(test_${t} remake_core)
+    target_link_libraries(test_${t} skipbuild_core)
     skipbuild_sanitize(test_${t})
     skipbuild_enable_asserts(test_${t})
 endforeach()
 
 add_executable(test_init tests/test_init.cpp)
-target_link_libraries(test_init remake_core)
+target_link_libraries(test_init skipbuild_core)
 target_include_directories(test_init PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cli)
 skipbuild_sanitize(test_init)
 skipbuild_enable_asserts(test_init)
 
 add_executable(test_cli_args tests/test_cli_args.cpp)
-target_link_libraries(test_cli_args remake_core)
+target_link_libraries(test_cli_args skipbuild_core)
 target_include_directories(test_cli_args PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cli)
 skipbuild_sanitize(test_cli_args)
 skipbuild_enable_asserts(test_cli_args)
 
-foreach(tgt remake_core skipbuild)
+foreach(tgt skipbuild_core skipbuild)
     skipbuild_werror(${tgt})
     skipbuild_sanitize(${tgt})
 endforeach()
@@ -165,7 +165,7 @@ install(FILES
 # Export the core library and the launcher. zstd is bundled and installed by its
 # own project, so it is part of the same export set; otherwise the exported
 # target would reference a dependency the consumer cannot resolve.
-install(TARGETS skipbuild remake_core ${REMAKE_ZSTD_TARGET}
+install(TARGETS skipbuild skipbuild_core ${SKIPBUILD_ZSTD_TARGET}
     EXPORT skipbuildTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR}
@@ -174,7 +174,7 @@ install(TARGETS skipbuild remake_core ${REMAKE_ZSTD_TARGET}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-set_target_properties(remake_core PROPERTIES EXPORT_NAME core)
+set_target_properties(skipbuild_core PROPERTIES EXPORT_NAME core)
 
 install(EXPORT skipbuildTargets
     FILE skipbuildTargets.cmake

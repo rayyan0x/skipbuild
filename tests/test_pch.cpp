@@ -10,7 +10,7 @@ void test_msvc_pch_create_parsing() {
     std::cout << "Testing MSVC PCH create (/Yc) parsing...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-msvc-create";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-msvc-create";
     std::cout << "  test_dir: " << test_dir << "\n";
     std::cout.flush();
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
@@ -88,7 +88,7 @@ void test_msvc_pch_use_parsing() {
     std::cout << "Testing MSVC PCH use (/Yu) parsing...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-msvc-use";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-msvc-use";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";
@@ -132,7 +132,7 @@ void test_msvc_pch_disable_parsing() {
     std::cout << "Testing MSVC PCH disable (/Y-) parsing...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-msvc-disable";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-msvc-disable";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";
@@ -172,7 +172,7 @@ void test_gcc_pch_create_parsing() {
     std::cout << "Testing GCC/Clang PCH create (-x c++-header) parsing...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-gcc-create";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-gcc-create";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";
@@ -261,7 +261,7 @@ void test_gcc_pch_use_parsing() {
     std::cout << "Testing GCC/Clang PCH use (-include) parsing...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-gcc-use";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-gcc-use";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";
@@ -317,7 +317,7 @@ void test_gcc_pch_preprocess_parsing() {
     std::cout << "Testing GCC/Clang -fpch-preprocess parsing...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-gcc-preprocess";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-gcc-preprocess";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";
@@ -368,7 +368,7 @@ void test_pch_key_invalidation() {
     std::cout << "Testing PCH cache key invalidation...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-key";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-key";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";
@@ -441,7 +441,7 @@ void test_pch_cache_roundtrip() {
     std::cout << "Testing PCH cache put/get roundtrip...\n";
     std::cout.flush();
     
-    fs::path test_dir = fs::temp_directory_path() / "remake-test-pch-roundtrip";
+    fs::path test_dir = fs::temp_directory_path() / "skipbuild-test-pch-roundtrip";
     if (fs::exists(test_dir)) fs::remove_all(test_dir);
     fs::create_directories(test_dir);
     std::cout << "  dir created\n";

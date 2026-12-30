@@ -77,4 +77,4 @@ public:
     void print_summary() const;
 };
 
-} // namespace remake
+} // namespace skipbuild

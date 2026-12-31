@@ -14,14 +14,6 @@ C++ builds recompile files that didn't change. Deleting `build/`, switching bran
 
 skipbuild sits in front of your compiler, remembers every finished object file, and restores it on the next build.
 
-## Why People Use It
-
-- **Huge wins where builds are slow:** clean rebuilds, branch switches, and fresh CI runners.
-- **Zero setup:** one binary, no server, no account, no config file.
-- **Safe by default:** header edits invalidate the cache; any cache problem falls back to a normal compile.
-- **Works everywhere:** Windows (MSVC, including debug symbol files), Linux, and macOS (GCC/Clang).
-- **Invisible day to day:** normal builds stay `cmake --build build`.
-
 ## Before and After
 
 Real benchmark — fmtlib (~50 C++ files), MSVC 19.51, Windows 11, 12-core i7:
@@ -52,7 +44,7 @@ Benchmark method and reproduction steps: [docs/BENCHMARKS.md](docs/BENCHMARKS.md
 
 | Tool | Best fit | Trade-off |
 |---|---|---|
-| **skipbuild** | CMake + C++ teams, especially Windows/MSVC, who want a local cache with optional simple HTTP(S) sharing | Newer project, smaller ecosystem, no distributed compilation |
+| **skipbuild** | CMake + C++ teams, especially Windows/MSVC, who want a fast local cache | Newer project, smaller ecosystem, no distributed compilation; remote cache is experimental and Windows-only |
 | **ccache** | Mature general-purpose compiler cache with many storage backends | More configuration; shared/remote caching still needs a backend |
 | **sccache** | Shared caches and distributed builds across large CI fleets and multiple languages | Most useful with cloud storage or remote infrastructure; heavier setup |
 
@@ -142,17 +134,23 @@ $ cmake --build build --clean-first
 [4/4] Linking CXX executable demo.exe
 ```
 
-## Use It in GitHub Actions
+## How to Help Test It
 
-```yaml
-- uses: actions/checkout@v4
-- uses: rayyan0x/skipbuild@v0.7.1
-- run: |
-    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-    cmake --build build --parallel
+No code required:
+
+1. Run the 3 steps on one of your real projects.
+2. [Open an issue](https://github.com/rayyan0x/skipbuild/issues) and tell us: **did you see `MISS` then `HIT`?**
+3. If not, include your OS, compiler (`cl`, `g++`, `clang++`), exact command, and output of `skipbuild --stats`.
+
+If you're a developer:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`, and caches `~/.cache/skipbuild` between runs. Inputs: `version`, `cache-key`, `cache-dir`.
+All 16 tests pass on Windows, Linux, and macOS in CI. Bug reports and PRs are welcome.
 
 ## Who It's For (and Who Should Skip It)
 
@@ -178,23 +176,17 @@ The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COM
 
 Other GCC/Clang toolchains may work, but are not covered by CI yet.
 
-## How to Help Test It
+## Use It in GitHub Actions
 
-No code required:
-
-1. Run the 3 steps on one of your real projects.
-2. [Open an issue](https://github.com/rayyan0x/skipbuild/issues) and tell us: **did you see `MISS` then `HIT`?**
-3. If not, include your OS, compiler (`cl`, `g++`, `clang++`), exact command, and output of `skipbuild --stats`.
-
-If you're a developer:
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
+```yaml
+- uses: actions/checkout@v4
+- uses: rayyan0x/skipbuild@v0.7.1
+- run: |
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --parallel
 ```
 
-All 16 tests pass on Windows, Linux, and macOS in CI. Bug reports and PRs are welcome.
+The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`, and caches `~/.cache/skipbuild` between runs. Inputs: `version`, `cache-key`, `cache-dir`.
 
 <details>
 <summary><strong>Technical Details (for developers)</strong></summary>

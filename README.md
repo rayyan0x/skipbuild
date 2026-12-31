@@ -59,16 +59,16 @@ skipbuild focuses on one job: content-correct C++ caching with native MSVC `.pdb
 
 **Step 1 — Install once**
 
-Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
+Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
 
 | Platform | Download |
 |---|---|
-| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-windows-x64.exe) |
-| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-windows-arm64.exe) |
-| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-linux-x64) |
-| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-linux-arm64) |
-| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-macos-x64) |
-| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.1/skipbuild-macos-arm64) |
+| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-windows-x64.exe) |
+| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-windows-arm64.exe) |
+| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-linux-x64) |
+| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-linux-arm64) |
+| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-macos-x64) |
+| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-macos-arm64) |
 
 Or use the install script:
 
@@ -85,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/ins
 Confirm it worked:
 
 ```bash
-skipbuild --version      # -> skipbuild 0.7.1
+skipbuild --version      # -> skipbuild 0.7.2
 ```
 
 **Step 2 — Turn it on for your project (once)**
@@ -180,21 +180,29 @@ Other GCC/Clang toolchains may work, but are not covered by CI yet.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: rayyan0x/skipbuild@v0.7.1
+- uses: rayyan0x/skipbuild@v0.7.2
 - run: |
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
     cmake --build build --parallel
 ```
 
-The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`, and caches `~/.cache/skipbuild` between runs. Inputs: `version`, `cache-key`, `cache-dir`.
+The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`, and caches `~/.cache/skipbuild` between runs. The cache key includes the commit SHA and restores the newest cache with the same prefix. Inputs: `version`, `cache-key`, `cache-dir`.
+
+## Security
+
+- **What the cache stores:** compiler outputs (`.obj`/`.o`), debug sidecars (`.pdb`, `.idb`, `.dwo`), and metadata (cache key, toolchain hash, timestamps). Source files are not stored.
+- **Remote cache:** experimental and Windows-only; no server is bundled. Auth headers are never sent over plaintext HTTP unless `SKIPBUILD_REMOTE_ALLOW_INSECURE=1` is set explicitly. Non-Windows builds have no TLS client and reject `https://` remote URLs.
+- **Untrusted artifacts:** cache entries are validated, remote artifact names are sanitized to bare filenames, remote checksums are verified, and compressed blobs are decompressed with a streaming, size-bounded reader.
+- **Reporting:** [SECURITY.md](SECURITY.md) lists supported versions and private vulnerability reporting.
 
 <details>
 <summary><strong>Technical Details (for developers)</strong></summary>
 
 ### How it works
 
-- **Cache key:** SHA-256 over source file content, every included header (found via `cl /showIncludes` or `cc -MM`), normalized include paths, canonical compiler flags, compiler fingerprint/version, and relevant environment.
-- **What's cached:** per-file compiles (`-c`/`/c`), precompiled headers, and MSVC `/Zi` sidecars (`.pdb`, `.idb`) or GCC/Clang `.dwo`. CMake integration sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`; the Visual Studio generator ignores these, so use Ninja/Make/NMake.
+- **Cache key:** SHA-256 over source file content, every included header (found via `cl /showIncludes` or `cc -MM`), normalized include paths, canonical compiler flags (including operands such as `-arch arm64` and `-target <triple>`), compiler fingerprint/version, and relevant environment.
+- **What's cached:** per-file compiles (`-c`/`/c`), precompiled headers, MSVC `/Zi` PDB and `/ZI` PDB+IDB sidecars, and GCC/Clang `-gsplit-dwarf` `.dwo` files. CMake integration sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`; the Visual Studio generator ignores these, so use Ninja/Make/NMake.
+- **Link cache:** only object/library inputs, link flags, and the linker are cached. Compiler-driver commands that include sources, compile flags, or response files run natively.
 - **Storage:** zstd-compressed blobs in `~/.cache/skipbuild/aa/bb/<hash>/` (Windows: `%USERPROFILE%\.cache\skipbuild`); 5 GB default, 30-day max age, LRU eviction at 85%; atomic writes, file locks, and integrity checks.
 - **Failure mode:** fail-open — any cache error falls back to running the native compiler, never breaking the build.
 

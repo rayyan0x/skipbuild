@@ -32,13 +32,13 @@ publishing.
 
 ## Scope
 
-skipbuild is a compiler-launcher that stores build artifacts locally and can
-optionally read/write a remote cache. Areas of particular interest:
+skipbuild is a compiler launcher that stores build artifacts locally and has an
+experimental, Windows-only remote cache. Areas of particular interest:
 
 - **Remote cache transport and credentials.** Auth headers are only sent for
   encrypted transports (or when `SKIPBUILD_REMOTE_ALLOW_INSECURE=1` is set
-  explicitly). Note that on non-Windows builds there is no TLS client, so
-  `https://` remotes are not encrypted.
+  explicitly). Non-Windows builds have no TLS client and reject `https://`
+  remote URLs rather than sending credentials in plaintext.
 - **Untrusted cache artifacts.** Remote-supplied artifact names are sanitized to
   a bare filename to prevent path traversal, and zstd blobs are decompressed
   with a bounded, streaming reader to resist decompression bombs. Reported

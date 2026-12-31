@@ -144,6 +144,9 @@ struct CompileCommand {
     
     // Debug/sidecar file detection
     bool has_debug_info = false;
+    bool expects_idb = false;                              // MSVC /ZI also emits .idb
+    bool expects_dwo = false;                              // GCC/Clang -gsplit-dwarf emits .dwo
+    std::filesystem::path pdb_output;                      // MSVC /Fd path (file or directory)
     std::vector<std::filesystem::path> expected_sidecars;  // Expected sidecar output paths
     std::vector<SidecarType> expected_sidecar_types;       // Types of expected sidecars
 };

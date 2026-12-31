@@ -27,7 +27,7 @@ compiler argv
   │    ├─ miss ──> run compiler
   │    ├─ compiler failed ──> return its exit code, cache nothing
   │    └─ store local (and remote) outputs, then enforce cache limits
-  └─ linker command (no -c and a recognized linker)
+  └─ linker command (no -c, recognized linker, object/library inputs only)
        └─ same lookup/store flow using the linker key
 ```
 
@@ -66,7 +66,8 @@ The base key is SHA-256 over these length-prefixed fields, in order:
 1. source file content hash;
 2. normalized source path;
 3. normalized include paths (command-line order);
-4. flags (command-line order);
+4. flags (command-line order), including operands passed as a separate argv
+   element (for example `-arch arm64`, `-target <triple>`, `-x c++`, `/FI <header>`);
 5. compiler fingerprint hash;
 6. compiler type;
 7. relevant-environment hash;
@@ -80,7 +81,15 @@ The final key hashes the base-key hash followed by:
 The toolchain ID is the compiler fingerprint hash. The linker key separately
 hashes a `"link"` domain marker, linker type, normalized inputs with their
 content hashes, libraries, library directories, remaining arguments, normalized
-output path, linker fingerprint, and the relevant-environment hash.
+output path, linker fingerprint, and the relevant-environment hash. Compiler
+drivers invoked with source files, compile options, or response files bypass the
+linker cache and run natively.
+
+MSVC debug sidecars are resolved from `/Fd` when present (a `.pdb` file path or a
+directory containing `vc140.pdb`), otherwise `vc140.pdb` in the working
+directory. `/ZI` additionally records the matching `.idb`. GCC/Clang
+`-gsplit-dwarf` records the `.dwo` next to the output object. Sidecars are
+restored to those resolved paths, not merely next to the primary output.
 
 ### Compiler fingerprinting
 

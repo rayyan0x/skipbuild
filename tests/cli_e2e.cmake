@@ -79,6 +79,58 @@ if(third MATCHES "HIT")
     message(FATAL_ERROR "header edit did not invalidate the cache, got:\n${third}")
 endif()
 
+# MSVC /ZI emits both a PDB and an IDB. They must be cached and restored to
+# the /Fd location, not merely next to the object file.
+if(COMPILER_ID STREQUAL "MSVC")
+    set(debug_dir "${work}/dbg")
+    set(pdb_dir "${debug_dir}/pdb")
+    file(MAKE_DIRECTORY "${pdb_dir}")
+    set(debug_obj "${debug_dir}/a.obj")
+    set(debug_pdb "${pdb_dir}/custom.pdb")
+    set(debug_idb "${pdb_dir}/custom.idb")
+    file(TO_NATIVE_PATH "${debug_obj}" debug_obj_native)
+    file(TO_NATIVE_PATH "${debug_pdb}" debug_pdb_native)
+    set(debug_args /nologo /c /I "${work}" "${source}"
+        "/Fo${debug_obj_native}" "/Fd${debug_pdb_native}" /ZI)
+
+    function(run_debug_launcher out_var)
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E env
+                    "SKIPBUILD_DIR=${cache}"
+                    "SKIPBUILD_CACHE_DIR=${cache}"
+                    "${SKIPBUILD}" -- "${COMPILER}" ${ARGN}
+            WORKING_DIRECTORY "${work}"
+            OUTPUT_VARIABLE out
+            ERROR_VARIABLE err
+            RESULT_VARIABLE rc
+        )
+        if(NOT rc EQUAL 0)
+            message(FATAL_ERROR "debug launcher exited with ${rc}\nstdout:\n${out}\nstderr:\n${err}")
+        endif()
+        if(NOT EXISTS "${debug_obj}")
+            message(FATAL_ERROR "debug compile produced no object file\nstdout:\n${out}\nstderr:\n${err}")
+        endif()
+        set(${out_var} "${out}${err}" PARENT_SCOPE)
+    endfunction()
+
+    run_debug_launcher(debug_first ${debug_args})
+    if(debug_first MATCHES "HIT")
+        message(FATAL_ERROR "expected MISS on first debug compile, got:\n${debug_first}")
+    endif()
+    if(NOT EXISTS "${debug_pdb}" OR NOT EXISTS "${debug_idb}")
+        message(FATAL_ERROR "expected MSVC PDB and IDB sidecars to be produced")
+    endif()
+
+    file(REMOVE "${debug_obj}" "${debug_pdb}" "${debug_idb}")
+    run_debug_launcher(debug_second ${debug_args})
+    if(NOT debug_second MATCHES "HIT")
+        message(FATAL_ERROR "expected HIT on second debug compile, got:\n${debug_second}")
+    endif()
+    if(NOT EXISTS "${debug_pdb}" OR NOT EXISTS "${debug_idb}")
+        message(FATAL_ERROR "expected cached MSVC PDB and IDB sidecars to be restored")
+    endif()
+endif()
+
 # A read-only cache must refuse destructive commands and keep its entries.
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env

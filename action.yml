@@ -11,7 +11,7 @@ inputs:
     required: false
     default: ''
   cache-key:
-    description: 'Cache key prefix (defaults to runner OS and architecture; add compiler details here if you want separate caches)'
+    description: 'Cache key prefix (defaults to runner OS and architecture; add compiler details here if you want separate caches). A per-commit suffix is appended so new caches are saved on every run while older caches remain restorable.'
     required: false
     default: '${{ runner.os }}-${{ runner.arch }}'
   cache-dir:
@@ -77,6 +77,6 @@ runs:
       uses: actions/cache@v4
       with:
         path: ${{ steps.cache-dir.outputs.dir }}
-        key: skipbuild-${{ inputs.cache-key }}
+        key: skipbuild-${{ inputs.cache-key }}-${{ github.sha }}
         restore-keys: |
-          skipbuild-${{ runner.os }}-${{ runner.arch }}-
+          skipbuild-${{ inputs.cache-key }}-

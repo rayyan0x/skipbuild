@@ -609,6 +609,21 @@ static void maybe_prune(skipbuild::Cache& cache, const skipbuild::CacheConfig& c
     cache.prune(config.max_cache_size_bytes, config.max_age_days);
 }
 
+static fs::path sidecar_restore_target(const skipbuild::CompileCommand& cmd,
+                                       const skipbuild::SidecarInfo& sidecar) {
+    const fs::path name = sidecar.relative_path.filename();
+    for (size_t i = 0; i < cmd.expected_sidecars.size() && i < cmd.expected_sidecar_types.size(); ++i) {
+        if (cmd.expected_sidecar_types[i] == sidecar.type &&
+            cmd.expected_sidecars[i].filename() == name) {
+            return cmd.expected_sidecars[i];
+        }
+    }
+    if (!sidecar.original_path.empty()) {
+        return fs::path(sidecar.original_path);
+    }
+    return cmd.output.parent_path() / name;
+}
+
 int main(int argc, char* argv[]) {
     // Handle skipbuild-specific commands first
     if (argc >= 2) {
@@ -1013,10 +1028,12 @@ int main(int argc, char* argv[]) {
         
         // Restore sidecar files
         for (auto& sidecar : entry->sidecars) {
-            fs::path target = sidecar.original_path.empty() ? 
-                (cmd->output.parent_path() / sidecar.relative_path.filename()) : 
-                fs::path(sidecar.original_path);
+            fs::path target = sidecar_restore_target(*cmd, sidecar);
             std::error_code ec;
+            if (!target.parent_path().empty()) {
+                fs::create_directories(target.parent_path(), ec);
+                ec.clear();
+            }
             fs::copy_file(sidecar.relative_path, target, fs::copy_options::overwrite_existing, ec);
             if (ec) {
                 restore_ok = false;

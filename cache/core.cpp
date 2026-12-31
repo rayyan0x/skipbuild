@@ -1931,6 +1931,30 @@ static std::vector<std::string> expand_response_files(int argc, char* argv[]) {
     return expanded;
 }
 
+static bool is_source_input_extension(const fs::path& p) {
+    std::string ext = p.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(), ascii_tolower);
+    return ext == ".c" || ext == ".cc" || ext == ".cp" || ext == ".cpp" ||
+           ext == ".cxx" || ext == ".c++" || ext == ".m" || ext == ".mm" ||
+           ext == ".s" || ext == ".asm";
+}
+
+// Compiler options whose value is a separate argv element. The value affects
+// code generation or header lookup, so it must be part of the compile key.
+static bool flag_takes_separate_value(const std::string& arg, bool msvc) {
+    if (msvc) {
+        return arg == "/FI" || arg == "/external:I" || arg == "/external:W";
+    }
+    static const std::unordered_set<std::string> kValueFlags = {
+        "-x", "-arch", "-target", "-Xclang", "-Xpreprocessor", "-Xassembler",
+        "-Xlinker", "-mllvm", "-imacros", "-include-pch", "-iframework",
+        "-F", "-B", "--sysroot", "-gcc-toolchain", "--gcc-toolchain",
+        "-resource-dir", "-fmodule-file", "-fmodule-map-file",
+        "-fprofile-instr-use", "-fprofile-sample-use", "-Xopenmp-target"
+    };
+    return kValueFlags.count(arg) != 0;
+}
+
 std::optional<CompileCommand> parse_compile_command(int argc, char* argv[]) {
     // Expand response files first
     std::vector<std::string> expanded_argv;
@@ -1988,15 +2012,40 @@ std::optional<CompileCommand> parse_compile_command(int argc, char* argv[]) {
             cmd.args.push_back(arg);
             cmd.flags.push_back(expanded_argv[i + 1]);
             cmd.args.push_back(expanded_argv[++i]);
-        } else if (msvc && (arg.rfind("/Fd", 0) == 0 || arg.rfind("/Fe", 0) == 0 || arg.rfind("/Fm", 0) == 0 ||
+        } else if (flag_takes_separate_value(arg, msvc) && i + 1 < expanded_argc) {
+            // Options such as -arch x86_64, -target <triple>, -Xclang <arg>
+            // and -x c++ carry their value in the next argv element. Hash both
+            // elements; otherwise e.g. -arch arm64 and -arch x86_64 collide.
+            std::string value = expanded_argv[++i];
+            if (arg == "-x" && (value == "c++-header" || value == "c-header" || value == "cpp-header")) {
+                cmd.pch.mode = PCHMode::Create;
+            }
+            cmd.flags.push_back(arg);
+            cmd.flags.push_back(value);
+            cmd.args.push_back(arg);
+            cmd.args.push_back(value);
+        } else if (msvc && arg.rfind("/Fd", 0) == 0) {
+            // MSVC PDB path (file or directory); excluded from the key so it
+            // stays machine-independent, but remembered so the PDB/IDB sidecar
+            // can be located and restored.
+            cmd.args.push_back(arg);
+            std::string fd_path = arg.substr(3);
+            if (fd_path.empty() && i + 1 < expanded_argc) {
+                fd_path = expanded_argv[++i];
+                cmd.args.push_back(fd_path);
+            }
+            if (!fd_path.empty()) {
+                cmd.pdb_output = fd_path;
+            }
+        } else if (msvc && (arg.rfind("/Fe", 0) == 0 || arg.rfind("/Fm", 0) == 0 ||
                    arg.rfind("/FR", 0) == 0 || arg.rfind("/Fa", 0) == 0 || arg.rfind("/Fi", 0) == 0)) {
-            // MSVC output/side-effect paths (PDB, exe, map, browse, listing, preprocessed):
+            // MSVC output/side-effect paths (exe, map, browse, listing, preprocessed):
             // passed through, but excluded from the key so it stays machine-independent.
             cmd.args.push_back(arg);
             if (arg.size() == 3 && i + 1 < expanded_argc) {
                 cmd.args.push_back(expanded_argv[++i]);
             }
-        } else if (arg.rfind("-std=", 0) == 0 || arg.rfind("-O", 0) == 0 || arg.rfind("-g", 0) == 0 || arg.rfind("-Wall", 0) == 0 || arg.rfind("-W", 0) == 0) {
+        } else if (arg.rfind("-std=", 0) == 0 || arg.rfind("-O", 0) == 0 || arg.rfind("-Wall", 0) == 0 || arg.rfind("-W", 0) == 0) {
             cmd.flags.push_back(arg);
             cmd.args.push_back(arg);
         } else if (msvc && (arg == "/Zi" || arg == "/ZI")) {
@@ -2004,6 +2053,9 @@ std::optional<CompileCommand> parse_compile_command(int argc, char* argv[]) {
             cmd.flags.push_back(arg);
             cmd.args.push_back(arg);
             cmd.has_debug_info = true;
+            if (arg == "/ZI") {
+                cmd.expects_idb = true;
+            }
         } else if (msvc && arg.rfind("/Fo", 0) == 0) {
             // MSVC output file: /Fo<path> or /Fo <path>
             cmd.flags.push_back(arg);
@@ -2016,17 +2068,12 @@ std::optional<CompileCommand> parse_compile_command(int argc, char* argv[]) {
                 cmd.args.push_back(cmd.output.string());
             }
         } else if (arg == "-gsplit-dwarf") {
-            // GCC/Clang Split DWARF
+            // GCC/Clang Split DWARF; the .dwo path is inferred after all
+            // arguments are parsed because -o may appear after this flag.
             cmd.flags.push_back(arg);
             cmd.args.push_back(arg);
             cmd.has_debug_info = true;
-            // Expected .dwo file is <output_name>.dwo
-            if (!cmd.output.empty()) {
-                fs::path dwo_path = cmd.output;
-                dwo_path.replace_extension(".dwo");
-                cmd.expected_sidecars.push_back(dwo_path.string());
-                cmd.expected_sidecar_types.push_back(SidecarType::DWO);
-            }
+            cmd.expects_dwo = true;
         } else if (msvc && (arg.rfind("/Yc", 0) == 0 || arg.rfind("/Yu", 0) == 0)) {
             // MSVC PCH: /Yc (create) / Yu (use), optionally with an attached
             // header name, e.g. /Yc"pch.h", /Ycpch.h or /Yu"stdafx.h".
@@ -2057,17 +2104,6 @@ std::optional<CompileCommand> parse_compile_command(int argc, char* argv[]) {
             cmd.flags.push_back(arg);
             cmd.args.push_back(arg);
             cmd.pch.mode = PCHMode::None;
-        } else if (arg == "-x" && i + 1 < expanded_argc) {
-            // GCC/Clang: -x c++-header (create PCH)
-            std::string next_arg = expanded_argv[i + 1];
-            cmd.flags.push_back(arg);
-            cmd.args.push_back(arg);
-            if (next_arg == "c++-header" || next_arg == "c-header" || next_arg == "cpp-header") {
-                cmd.pch.mode = PCHMode::Create;
-                cmd.flags.push_back(next_arg);
-                cmd.args.push_back(next_arg);
-                ++i;
-            }
         } else if (arg == "-include" && i + 1 < expanded_argc) {
             // GCC/Clang: -include <header> (use PCH)
             std::string include_file = expanded_argv[++i];
@@ -2170,19 +2206,37 @@ std::optional<CompileCommand> parse_compile_command(int argc, char* argv[]) {
         }
     }
 
+    if (cmd.expects_dwo && cmd.expected_sidecars.empty()) {
+        fs::path dwo_path = !cmd.output.empty() ? cmd.output : fs::path(cmd.source);
+        dwo_path.replace_extension(".dwo");
+        cmd.expected_sidecars.push_back(dwo_path);
+        cmd.expected_sidecar_types.push_back(SidecarType::DWO);
+    }
+
     // If debug info is enabled but no specific sidecar paths were set, infer them
-    if (cmd.has_debug_info && cmd.expected_sidecars.empty()) {
-        if (info.type == CompilerType::MSVC) {
-            // Default MSVC PDB path: <output_dir>/vc<version>.pdb or <output_name>.pdb
-            if (!cmd.output.empty()) {
-                fs::path pdb_path = cmd.output;
-                pdb_path.replace_extension(".pdb");
-                cmd.expected_sidecars.push_back(pdb_path.string());
-                cmd.expected_sidecar_types.push_back(SidecarType::PDB);
+    if (cmd.has_debug_info && cmd.expected_sidecars.empty() && info.type == CompilerType::MSVC) {
+        // cl.exe writes vc140.pdb by default (in the cwd, or in the /Fd
+        // directory). /Fd may also name the PDB file directly. /ZI additionally
+        // emits a matching .idb next to the PDB.
+        fs::path pdb_path;
+        if (!cmd.pdb_output.empty()) {
+            std::string ext = cmd.pdb_output.extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(), ascii_tolower);
+            if (ext == ".pdb") {
+                pdb_path = cmd.pdb_output;
+            } else {
+                pdb_path = cmd.pdb_output / "vc140.pdb";
             }
-        } else if (info.type == CompilerType::GCC || info.type == CompilerType::Clang) {
-            // Default GCC/Clang: debug info in object file unless -gsplit-dwarf
-            // For -g, debug info is embedded in .o, no separate sidecar
+        } else {
+            pdb_path = "vc140.pdb";
+        }
+        cmd.expected_sidecars.push_back(pdb_path);
+        cmd.expected_sidecar_types.push_back(SidecarType::PDB);
+        if (cmd.expects_idb) {
+            fs::path idb_path = pdb_path;
+            idb_path.replace_extension(".idb");
+            cmd.expected_sidecars.push_back(idb_path);
+            cmd.expected_sidecar_types.push_back(SidecarType::IDB);
         }
     }
     
@@ -2240,6 +2294,26 @@ std::optional<LinkerCommand> parse_linker_command(int argc, char* argv[]) {
     
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
+
+        // A compiler driver invoked with source files is compiling and linking
+        // in one step (e.g. `g++ main.cpp -o app`). Its link key does not hash
+        // source files or compiler options, so bypass the linker cache and let
+        // the driver run normally. Response files are also unsupported here
+        // because their contents are not expanded for link inputs/flags.
+        if (!arg.empty() && arg[0] == '@') return std::nullopt;
+        if (is_source_input_extension(fs::path(arg))) return std::nullopt;
+        if (cmd.type == LinkerType::GCC) {
+            if ((arg.size() >= 2 && arg[0] == '-' && arg[1] == 'I') ||
+                (arg.size() >= 2 && arg[0] == '-' && arg[1] == 'D') ||
+                (arg.size() >= 2 && arg[0] == '-' && arg[1] == 'U') ||
+                arg == "-x" || arg == "-include" || arg == "-imacros" ||
+                arg == "-isystem" || arg == "-iquote" || arg == "-idirafter" ||
+                arg.rfind("-std=", 0) == 0 || arg == "-c" || arg == "-S" ||
+                arg == "-E" || arg == "-M" || arg == "-MM") {
+                return std::nullopt;
+            }
+        }
+
         if (arg.rfind("/OUT:", 0) == 0 || arg == "-o" || arg.rfind("-o", 0) == 0) {
             if (arg == "-o" && i + 1 < argc) {
                 cmd.output = argv[++i];

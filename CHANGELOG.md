@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-31
+
+### Changed
+- **README security details.** Document what the cache stores, remote-cache TLS restrictions, and untrusted-artifact validation.
+
+### Fixed
+- **GitHub Action cache updates after the first run.** The cache key now appends `github.sha`, and restore keys match the configured `cache-key` prefix, so new commits save fresh caches while still restoring older ones.
+- **MSVC debug sidecars.** `/Fd` is now parsed as a file or directory (including CMake's `/Fd<target>.dir\`), default PDBs use `vc140.pdb`, and `/ZI` also caches and restores the matching `.idb` at its original location.
+- **Direct compile-and-link commands bypass the linker cache.** Compiler drivers invoked with source files, compile options, or response files now run natively instead of being keyed only by link inputs and raw argument strings.
+- **Separated compiler option operands are part of the compile key.** Values for options such as `-arch`, `-target`, `-x`, `-Xclang`, and MSVC `/FI` are now hashed with their flags.
+- **Split DWARF sidecars.** `-gsplit-dwarf` now records and restores the `.dwo` file even when `-o` appears later on the command line.
+
 ## [0.7.1] - 2026-12-30
 
 ### Changed

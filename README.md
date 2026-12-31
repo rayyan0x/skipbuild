@@ -173,7 +173,8 @@ The action installs skipbuild, sets `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COM
 | Platform | Compilers tested in CI |
 |---|---|
 | Windows x64 / ARM64 | MSVC |
-| Linux x64 / ARM64 | GCC |
+| Linux x64 | GCC, Clang (launcher smoke test) |
+| Linux ARM64 | GCC |
 | macOS x64 / ARM64 | Apple Clang |
 
 Other GCC/Clang toolchains may work, but are not covered by CI yet.

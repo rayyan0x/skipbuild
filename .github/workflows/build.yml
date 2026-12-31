@@ -56,13 +56,22 @@ jobs:
   # end to end with Ninja (the Visual Studio generator ignores the launcher, and
   # the default generator in the matrix job is not Ninja).
   launcher-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
     runs-on: ubuntu-latest
+    env:
+      CXX: ${{ matrix.cxx }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify compiler
+        run: "$CXX --version"
+
       - name: Configure (Ninja)
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$CXX"
 
       - name: Build
         run: cmake --build build --parallel
@@ -72,16 +81,19 @@ jobs:
           set -euo pipefail
           bin="$PWD/build/skipbuild"
           tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
           cd "$tmp"
           printf '#define VAL 1\n' > h.h
           printf '#include "h.h"\nint f(){return VAL;}\n' > a.cpp
           export SKIPBUILD_DIR="$tmp/cache"
-          run() { "$bin" -- "${CXX:-c++}" -c -I "$tmp" a.cpp -o a.o 2>&1; }
+          run() { "$bin" -- "$CXX" -c -I "$tmp" a.cpp -o a.o 2>&1; }
           first="$(run)"; echo "$first"
-          if echo "$first" | grep -q "HIT"; then echo "FAIL: expected MISS on first run"; exit 1; fi
-          if ! run | grep -q "HIT"; then echo "FAIL: expected HIT on second run"; exit 1; fi
+          if ! grep -Fq '[skipbuild] MISS' <<< "$first"; then echo "FAIL: expected MISS on first run"; exit 1; fi
+          second="$(run)"; echo "$second"
+          if ! grep -Fq '[skipbuild] HIT' <<< "$second"; then echo "FAIL: expected HIT on second run"; exit 1; fi
           printf '#define VAL 2\n' > h.h
-          if run | grep -q "HIT"; then echo "FAIL: header edit did not invalidate the cache"; exit 1; fi
+          third="$(run)"; echo "$third"
+          if ! grep -Fq '[skipbuild] MISS' <<< "$third"; then echo "FAIL: header edit did not invalidate the cache"; exit 1; fi
           echo "launcher smoke test passed"
 
   # Windows/Ninja/MSVC variant: the Visual Studio generator ignores the

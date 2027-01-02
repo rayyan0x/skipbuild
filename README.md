@@ -96,7 +96,7 @@ From your project root (the folder with the top-level `CMakeLists.txt`):
 skipbuild --init
 ```
 
-That's it for setup. Not using CMake? Put `skipbuild` in front of your compiler, e.g. `skipbuild -- g++ -c main.cpp -o main.o`.
+That's it for setup. Not using CMake? Put `skipbuild` in front of your compiler, e.g. `skipbuild -- g++ -c main.cpp -o main.o`. See the [non-CMake compiler wrapper guide](docs/NON_CMAKE.md) for direct multi-file builds and GNU Make.
 
 **Step 3 — Build twice and look for HIT**
 

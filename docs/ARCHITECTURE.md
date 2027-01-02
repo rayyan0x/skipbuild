@@ -130,7 +130,7 @@ set matches the real compile. Link commands skip dependency discovery entirely.
 Defaults < global config < project config < environment < CLI flags. Project
 config is `.skipbuild.conf` or `.skipbuild/config` found by walking up from the
 project; legacy `.buildcache*` names and `BUILDCACHE_*` environment variables
-are still accepted as fallbacks. `REMAKE_LOG` is a fallback for `SKIPBUILD_LOG`.
+are still accepted as fallbacks.
 
 ## On-disk append-only entry format
 

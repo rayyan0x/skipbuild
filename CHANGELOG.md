@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2027-01-02
+
+### Added
+- **Launcher comparison benchmarks.** Added ccache and sccache measurements to the README and `docs/BENCHMARKS.md`, including the MSVC `/Zi` result where skipbuild caches shared PDB sidecars.
+- **Non-CMake usage guide.** `docs/NON_CMAKE.md` covers direct multi-file compiler invocations and GNU Make wrapper setup, and is linked from the README. (#20)
+- **Linux Clang CI coverage.** The Linux launcher smoke job now runs with both GCC and Clang, and the README compiler table reflects it. (#21)
+
+### Changed
+- **Documentation cleanup.** Removed legacy `REMAKE_LOG` mentions from the troubleshooting section, architecture notes, and CLI help output.
+
 ## [0.7.2] - 2026-12-31
 
 ### Changed

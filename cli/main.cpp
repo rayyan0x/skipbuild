@@ -75,7 +75,7 @@ void print_usage(const char* prog) {
     std::cerr << "  SKIPBUILD_COMPILER_CHECK (or BUILDCACHE_COMPILER_CHECK)  Compiler fingerprint: mtime, version, content, none (default: mtime)\n";
     std::cerr << "  SKIPBUILD_DISABLE=1             Disable cache (passthrough)\n";
     std::cerr << "  SKIPBUILD_DEBUG=1               Debug logging (legacy)\n";
-    std::cerr << "  SKIPBUILD_LOG=<level>           Log level: debug, info, warn, error, none (default: none; legacy REMAKE_LOG)\n";
+    std::cerr << "  SKIPBUILD_LOG=<level>           Log level: debug, info, warn, error, none (default: none)\n";
     std::cerr << "  SKIPBUILD_LOG_FILE=<path>       Append [skipbuild] logs to a file (useful under VS/MSBuild; implies info level)\n";
     std::cerr << "\n";
     std::cerr << "Config file (.skipbuild.conf):\n";

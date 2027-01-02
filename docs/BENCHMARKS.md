@@ -51,6 +51,41 @@ temporary benchmark directory. Pass `-BenchDir` (PowerShell) or set `BENCH_DIR`
 (bash) to keep the logs somewhere specific; the directory must not already
 exist.
 
+## Launcher comparison: ccache and sccache
+
+Measured on 2027-01-02 on Windows 10 Pro (19045), a 4-core Intel i5-4570 with
+8 GB RAM, CMake 4.4.3, Ninja, MSVC 19.51.36260, and fmt commit `5c8ebf3`
+(fmt 12.2.2) with its test suite enabled (`FMT_TEST=ON`, 53 compile steps per
+build). Each launcher used its own build tree and cache directory. Configure
+time is excluded; the warm measurement runs
+`cmake --build <dir> --clean-first --parallel`.
+
+`RelWithDebInfo` uses MSVC's default `/Zi` shared PDB
+(`/O2 /Ob1 /DNDEBUG -MD -Zi -FS`), the case where ccache and sccache differ from
+skipbuild:
+
+| Launcher | First build (empty cache) | Warm clean rebuild | Second-build cache hits |
+|---|---:|---:|---:|
+| Baseline (no launcher) | 133.1 s | 128.5 s | — |
+| skipbuild 0.7.2 | 180.9 s | **51.2 s** | 53 |
+| ccache 4.14.4 | 130.0 s | 137.3 s | 0 (`/Zi` uncacheable) |
+| sccache 0.23.0 | failed (`C1041`) | — | 0 (`shared pdb`) |
+
+ccache reported all 106 compile calls across the two builds uncacheable (0
+cacheable), because MSVC's `/Zi` shared PDB is not supported for caching.
+sccache reported `shared pdb` as non-cacheable on a single-file check and failed
+the parallel build with `C1041: cannot open program database` even though CMake
+passed `/FS`. Its documentation recommends
+`CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded` (`/Z7`) for MSVC with CMake
+3.25+, which changes the debug-information format.
+
+For contrast, `Release` on this machine does not use `/Zi` (`/O2 /Ob2 /DNDEBUG
+-MD`), so ccache and sccache do cache and are faster on this workload:
+baseline 153.4 s, skipbuild 58.6 s (53 hits), ccache 8.6-9.5 s (53/53 hits),
+sccache 5.7-9.1 s (53/53 hits). skipbuild's differentiator is not raw warm-build
+speed when `/Zi` is off; it is native `/Zi`/`/ZI` PDB and IDB sidecar caching
+on MSVC plus a single executable with zstd linked in.
+
 ## Scenarios in the README
 
 - **First build (empty cache):** step 2 above.

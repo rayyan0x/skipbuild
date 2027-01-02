@@ -40,6 +40,12 @@ Switch branches
 
 Benchmark method and reproduction steps: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) (`scripts/benchmark.ps1` / `scripts/benchmark.sh`).
 
+| Warm clean rebuild, MSVC `/Zi` | Baseline | skipbuild | ccache 4.14.4 | sccache 0.23.0 |
+|---|---:|---:|---:|---:|
+| fmtlib RelWithDebInfo tests (53 compiles) | 128.5 s | **51.2 s** (53 hits) | 137.3 s (0 hits) | failed (`C1041`, shared PDB) |
+
+Measured on Windows 10, 4-core i5-4570, MSVC 19.51, fmt commit `5c8ebf3`; method and Release/no-`/Zi` numbers: [docs/BENCHMARKS.md](docs/BENCHMARKS.md#launcher-comparison-ccache-and-sccache).
+
 ## How It Compares
 
 | Tool | Best fit | Trade-off |
@@ -59,16 +65,16 @@ skipbuild focuses on one job: content-correct C++ caching with native MSVC `.pdb
 
 **Step 1 — Install once**
 
-Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
+Download the file for your system directly, check it against [`SHA256SUMS`](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/SHA256SUMS), and put it on your `PATH` (rename it to `skipbuild.exe` on Windows):
 
 | Platform | Download |
 |---|---|
-| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-windows-x64.exe) |
-| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-windows-arm64.exe) |
-| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-linux-x64) |
-| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-linux-arm64) |
-| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-macos-x64) |
-| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.2/skipbuild-macos-arm64) |
+| Windows x64 | [skipbuild-windows-x64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/skipbuild-windows-x64.exe) |
+| Windows ARM64 | [skipbuild-windows-arm64.exe](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/skipbuild-windows-arm64.exe) |
+| Linux x64 | [skipbuild-linux-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/skipbuild-linux-x64) |
+| Linux ARM64 | [skipbuild-linux-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/skipbuild-linux-arm64) |
+| macOS x64 | [skipbuild-macos-x64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/skipbuild-macos-x64) |
+| macOS ARM64 | [skipbuild-macos-arm64](https://github.com/rayyan0x/skipbuild/releases/download/v0.7.3/skipbuild-macos-arm64) |
 
 Or use the install script:
 
@@ -85,7 +91,7 @@ curl -fsSL https://raw.githubusercontent.com/rayyan0x/skipbuild/main/scripts/ins
 Confirm it worked:
 
 ```bash
-skipbuild --version      # -> skipbuild 0.7.2
+skipbuild --version      # -> skipbuild 0.7.3
 ```
 
 **Step 2 — Turn it on for your project (once)**
@@ -181,7 +187,7 @@ Other GCC/Clang toolchains may work, but are not covered by CI yet.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: rayyan0x/skipbuild@v0.7.2
+- uses: rayyan0x/skipbuild@v0.7.3
 - run: |
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
     cmake --build build --parallel
@@ -246,7 +252,7 @@ Windows/MSVC is the primary platform with native PDB/IDB sidecar support; see [S
 - **No `MISS`/`HIT` under CMake:** configure with `-G Ninja` (or Make/NMake) and check configure output for `skipbuild not found on PATH`.
 - **Cache always misses:** the compiler must be on `PATH` and be the same compiler each time. A compiler update intentionally invalidates the cache (`SKIPBUILD_COMPILER_CHECK=content` keeps keys stable across re-installs of the same binary).
 - **Whole cache clears after compiler update:** expected — keys include the compiler fingerprint so stale objects are never reused.
-- **Noisy diagnostics:** set `SKIPBUILD_LOG=debug` (legacy `REMAKE_LOG` also works).
+- **Noisy diagnostics:** set `SKIPBUILD_LOG=debug`.
 
 See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE) (MIT).
 
